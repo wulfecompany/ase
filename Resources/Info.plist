@@ -19,25 +19,25 @@
 	<key>CFBundleShortVersionString</key>
 	<string>0.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>0</string>
+	<string>1</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
-	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 Wülfe Company</string>
-	<key>NSHighResolutionCapable</key>
-	<true/>
-	<key>NSRemovableVolumesUsageDescription</key>
-	<string>Ase lists the files on drives and cards you choose so you can search them later, even when they're unplugged.</string>
-	<key>NSNetworkVolumesUsageDescription</key>
-	<string>Ase lists the files on network drives you choose so you can search them later.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Ase checks folders you choose against your catalogue.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>Ase checks folders you choose against your catalogue.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>Ase checks folders you choose against your catalogue.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Wülfe Company</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Ase lists the files on network drives you choose so you can search them later.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Ase lists the files on drives and cards you choose so you can search them later, even when they're unplugged.</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>

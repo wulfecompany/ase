@@ -2,5 +2,28 @@
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
     <title>Ase</title>
+    <item>
+      <title>Version 0.1.0</title>
+      <pubDate>Wed, 16 Dec 2026 06:03:27 +0000</pubDate>
+      <sparkle:version>1</sparkle:version>
+      <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://wulfecompany.github.io/ase/changelog.html</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<p>First version.</p>
+<ul>
+<li><strong>Catalogue any drive.</strong> Plug in a drive, pick it in the sidebar and Ase lists every file and folder on it, with sizes and dates. Search it later without plugging it back in.</li>
+<li><strong>Search across every drive</strong> by any part of a file or folder name. Filter by type, drive and size; sort by name, size, date or drive. Thumbnail grid or list.</li>
+<li><strong>Thumbnails:</strong> a small picture of each image and document, and a 2×2 grid of frames for each video.</li>
+<li><strong>Formats:</strong> JPEG, HEIC, PNG, TIFF, PSD, camera RAW, H.264, HEVC, ProRes, MXF and PDF through macOS; Blackmagic RAW (.braw) built in; MKV, WebM, AVI and others through ffmpeg if it's installed. R3D files are listed and searchable (thumbnails later).</li>
+<li><strong>Media details:</strong> resolution, length, frame rate, codec, camera model and shooting date.</li>
+<li><strong>Fingerprints and full hashes</strong> (xxHash) to prove copies are identical.</li>
+<li><strong>Card Check:</strong> checks a card or folder against the catalogue and shows, file by file, whether it's already on another drive: Verified, Very likely, Likely, Possible match or Not found. Export the list as CSV.</li>
+<li><strong>Scan in stages:</strong> start with a quick file list, then come back for thumbnails and hashes. Ase only does what's missing, and only rescans files that changed.</li>
+<li><strong>Drive details:</strong> a label, where it's kept and notes. Ase shows which drives are plugged in and offers to rescan a drive when it's reconnected.</li>
+<li><strong>Browse</strong> a drive's folders as they were at the last scan.</li>
+<li><strong>Auto-updates</strong> through Sparkle, plus a help site and this changelog.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/wulfecompany/ase/releases/download/v0.1.0/Ase-0.1.0.zip" sparkle:edSignature="J80rDMOoqhyWO9y5+Mhn2pWhlb75672P7Eu+DRITjDv50kfT06AltnBq4BeX8G8iW3fQO3t8alW+graJnkOfAg==" length="7367352" type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>
