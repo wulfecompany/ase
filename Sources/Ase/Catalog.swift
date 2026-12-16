@@ -201,6 +201,7 @@ struct SearchFilter: Equatable {
     var thumbnail: ThumbnailFilter = .any
     var kind: FileKind?
     var driveID: Int64?
+    var clientID: Int64?
     var minSize: Int64 = 0
     var includeFolders = true
     var sort: SortOrder = .name
@@ -276,6 +277,7 @@ final class Catalog {
             db.script("ALTER TABLE files ADD COLUMN thumb_error TEXT")
         }
         db.script("CREATE INDEX IF NOT EXISTS files_thumb_failed ON files(drive_id) WHERE thumb = 2")
+        migrateClients()
         // Documents without a preview were counted as failures before 0.1.1.
         db.script("UPDATE files SET thumb = 3, thumb_error = NULL WHERE thumb = 2 AND kind = 4")
     }
@@ -404,6 +406,10 @@ final class Catalog {
         if let drive = filter.driveID {
             conditions.append("files.drive_id = ?")
             args.append(drive)
+        }
+        if let client = filter.clientID {
+            conditions.append(Self.clientCondition)
+            args += [client, client, client]
         }
         switch filter.thumbnail {
         case .any: break

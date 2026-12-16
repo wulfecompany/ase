@@ -16,6 +16,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    /// Double-clicking an .asecatalog file imports it.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let url = urls.first(where: { $0.pathExtension == CatalogTransfer.fileExtension }) else { return }
+        NotificationCenter.default.post(name: .importCatalogue, object: url)
+    }
+}
+
+extension Notification.Name {
+    static let importCatalogue = Notification.Name("AseImportCatalogue")
 }
 
 @main
@@ -27,6 +37,7 @@ struct AseApp: App {
     init() {
         SelfTest.runIfRequested()
         Bench.runIfRequested()
+        TransferCLI.runIfRequested()
     }
 
     var body: some Scene {
@@ -35,6 +46,26 @@ struct AseApp: App {
                 .environmentObject(model)
                 .environmentObject(updater)
                 .frame(minWidth: 960, minHeight: 600)
+                .onReceive(NotificationCenter.default.publisher(for: .importCatalogue)) { note in
+                    if let url = note.object as? URL { model.importCatalogue(from: url) }
+                }
+                .sheet(item: $model.clientTarget) { target in
+                    ClientPicker(target: target).environmentObject(model)
+                }
+                .sheet(isPresented: .constant(model.transferStep != nil)) {
+                    VStack(spacing: 14) {
+                        ProgressView()
+                        Text(model.transferStep ?? "").foregroundStyle(.secondary)
+                    }
+                    .padding(30).frame(minWidth: 320)
+                    .interactiveDismissDisabled()
+                }
+                .alert("Catalogue", isPresented: Binding(get: { model.transferMessage != nil },
+                                                          set: { if !$0 { model.transferMessage = nil } })) {
+                    Button("OK") { model.transferMessage = nil }
+                } message: {
+                    Text(model.transferMessage ?? "")
+                }
         }
         .defaultSize(width: 1360, height: 840)
         .commands {
@@ -43,6 +74,14 @@ struct AseApp: App {
                     .disabled(!updater.canCheckForUpdates)
             }
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(replacing: .importExport) {
+                Button("Import Catalogue…") { model.importCatalogue() }
+                Button("Export Catalogue…") { model.exportCatalogue() }
+                Divider()
+                Button("Import Client Tags (CSV)…") { model.importClientTags() }
+                Button("Export Client Tags (CSV)…") { model.exportClientTags() }
+                Button("Export Folder List (CSV)…") { model.exportFolderList() }
+            }
             CommandMenu("Catalogue") {
                 Button("Overview") { model.selection = .overview }
                     .keyboardShortcut("1", modifiers: [.command])

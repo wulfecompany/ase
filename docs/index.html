@@ -37,6 +37,8 @@
     <a href="#formats">Supported formats</a>
     <a href="#settings">Settings</a>
     <a href="#updates">Updates</a>
+    <a href="#clients">Clients</a>
+    <a href="#move">Using the catalogue on another Mac</a>
     <a href="#backup">Backing up the catalogue</a>
     <a href="#faq">Questions</a>
   </aside>
@@ -161,8 +163,33 @@
     <h2 id="updates">Updates</h2>
     <p>Ase checks for updates once a day and shows what's new before installing. You can check any time with <strong>Ase ▸ Check for Updates…</strong>. The full list of changes is on the <a href="changelog.html">What's new</a> page.</p>
 
+    <h2 id="clients">Clients</h2>
+    <p>Folders can be tagged with the clients they belong to. A tag on a folder covers everything inside it, so tagging <em>Clients/Harbour Coffee</em> once marks every file in it, and tags stay put when the drive is rescanned.</p>
+    <ul>
+      <li><strong>Tag a folder:</strong> right-click it in Browse or in search results and choose <strong>Clients…</strong>, or use <strong>Add…</strong> next to Client in the details pane. Tick existing clients or type a new one.</li>
+      <li><strong>See them:</strong> the details pane shows each file's clients (and which folder the tag comes from), Browse has a Client column, and the Overview shows space by client.</li>
+      <li><strong>Find a client's files:</strong> pick the client in the <strong>Client</strong> menu above the search results, or click them in the Overview.</li>
+    </ul>
+    <h3 id="clients-csv">Tagging lots of folders at once (CSV)</h3>
+    <p>Client tags can be read and edited as a spreadsheet:</p>
+    <ul>
+      <li><strong>File ▸ Export Folder List (CSV)…</strong> lists every folder (four levels deep) on every drive, with sizes and any clients already tagged. Use it to work out which folder is which client, by hand or with Claude against your ClickUp client list.</li>
+      <li><strong>File ▸ Import Client Tags (CSV)…</strong> reads a CSV with <code>client</code>, <code>drive</code> and <code>folder</code> columns (and optionally <code>client_id</code>, <code>source</code>). The drive can be its label or volume name, and the folder is its path on the drive as shown in the folder list. New clients are created as needed. Tags are added to the ones you have, or tick <strong>Replace all existing client tags</strong> to make the file the complete list. Rows that don't match a drive or folder are skipped and listed.</li>
+      <li><strong>File ▸ Export Client Tags (CSV)…</strong> saves every tag in the same format, ready to edit and import again.</li>
+    </ul>
+    <p>The full layout of the catalogue and the CSV files is described in <a href="https://github.com/wulfecompany/ase/blob/main/docs/catalogue-format.md">Catalogue format</a>.</p>
+
+    <h2 id="move">Using the catalogue on another Mac</h2>
+    <p>Catalogue drives on one Mac and search them on another:</p>
+    <ol>
+      <li>On the Mac with the catalogue, choose <strong>File ▸ Export Catalogue…</strong>. This saves one <code>.asecatalog</code> file with every drive, file, fingerprint and client tag. Leave <strong>Include thumbnails</strong> ticked to bring the pictures too (the file is bigger), or untick it for a small file that's still fully searchable.</li>
+      <li>Copy the file to the other Mac (AirDrop, Dropbox, a USB stick).</li>
+      <li>Double-click it, or choose <strong>File ▸ Import Catalogue…</strong> in Ase there.</li>
+    </ol>
+    <p>Importing merges rather than replaces. Drives the other Mac doesn't have are added. For a drive both Macs have, whichever copy was scanned more recently wins, so nothing newer is ever overwritten. Client tags from both are combined. You can export and import as often as you like, in either direction.</p>
+
     <h2 id="backup">Backing up the catalogue</h2>
-    <p>The catalogue lives in your user Library: <code>~/Library/Application Support/Ase</code> (<strong>Help ▸ Show Catalogue in Finder</strong>). It's a database file plus a Thumbnails folder. Include it in your Mac's backups (Time Machine does this already). To move Ase to another Mac, quit Ase and copy that whole folder across.</p>
+    <p>The catalogue lives in your user Library: <code>~/Library/Application Support/Ase</code> (<strong>Help ▸ Show Catalogue in Finder</strong>). It's a database file plus a Thumbnails folder. Include it in your Mac's backups (Time Machine does this already). To use it on another Mac, see <a href="#move">above</a>.</p>
 
     <h2 id="faq">Questions</h2>
     <h3>A drive shows up twice, or not at all</h3>

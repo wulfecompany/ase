@@ -78,6 +78,12 @@ struct FilterBar: View {
     ]
 
     var body: some View {
+        // Scrolls sideways instead of clipping when the window is narrow.
+        ScrollView(.horizontal, showsIndicators: false) { bar }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+
+    private var bar: some View {
         HStack(spacing: 10) {
             Picker("Type", selection: $model.filter.kind) {
                 Text("All types").tag(FileKind?.none)
@@ -100,16 +106,34 @@ struct FilterBar: View {
             }
             .fixedSize()
 
-            Picker("Thumbnails", selection: $model.filter.thumbnail) {
-                ForEach(ThumbnailFilter.allCases) { Text($0.title).tag($0) }
+            if !model.clients.isEmpty {
+                Picker("Client", selection: $model.filter.clientID) {
+                    Text("All clients").tag(Int64?.none)
+                    Divider()
+                    ForEach(model.clients) { client in Text(client.name).tag(Int64?.some(client.id)) }
+                }
+                .fixedSize()
             }
-            .fixedSize()
-            .help("Find files Ase couldn't make a thumbnail for, or hasn't tried yet")
 
             Picker("Sort by", selection: $model.filter.sort) {
                 ForEach(SortOrder.allCases) { Text($0.title).tag($0) }
             }
             .fixedSize()
+
+            // Less-used filter, kept as an icon so the bar fits.
+            Menu {
+                Picker("Thumbnails", selection: $model.filter.thumbnail) {
+                    ForEach(ThumbnailFilter.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Image(systemName: model.filter.thumbnail == .any ? "photo" : "photo.fill")
+            }
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .foregroundStyle(model.filter.thumbnail == .any ? Color.secondary : Color.orange)
+            .help(model.filter.thumbnail == .any ? "Filter by thumbnail: find files that couldn't get one"
+                                                   : "Showing: \(model.filter.thumbnail.title)")
             Spacer()
         }
         .labelsHidden()
@@ -213,6 +237,10 @@ struct FileMenu: View {
         Button("Copy Path") { copy(file.path) }
         Button("Copy Name") { copy(file.name) }
         Button("Show Drive") { model.selection = .drive(file.driveID) }
+        if file.isFolder {
+            Divider()
+            Button("Clients…") { model.editClients(file) }
+        }
     }
 
     private func copy(_ text: String) {
@@ -227,6 +255,7 @@ struct FileDetail: View {
     @EnvironmentObject var model: AppModel
     let file: FileRecord
     @State private var copies: [FileRecord] = []
+    @State private var clientTags: [ClientTag] = []
 
     var body: some View {
         let drive = model.drive(file.driveID)
@@ -258,6 +287,10 @@ struct FileDetail: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                if !clientTags.isEmpty || file.isFolder {
+                    ClientChips(tags: clientTags, file: file)
                 }
 
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
@@ -314,6 +347,11 @@ struct FileDetail: View {
             let catalog = model.catalog
             let file = self.file
             copies = await Task.detached { catalog.copies(of: file) }.value
+        }
+        .task(id: "\(file.id)-\(model.catalogueVersion)") {
+            let catalog = model.catalog
+            let file = self.file
+            clientTags = await Task.detached { catalog.clientTags(driveID: file.driveID, path: file.path) }.value
         }
     }
 

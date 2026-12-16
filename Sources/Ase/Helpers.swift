@@ -39,6 +39,22 @@ enum ExternalTools {
         timer.cancel()
         return process.terminationStatus == 0 ? data : nil
     }
+
+    /// Runs a tool for its effect and returns its exit status (-1 if it couldn't start or timed out).
+    static func runStatus(_ tool: URL, _ arguments: [String], timeout: TimeInterval) -> Int32 {
+        let process = Process()
+        process.executableURL = tool
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        do { try process.run() } catch { return -1 }
+        let timer = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
+        process.waitUntilExit()
+        timer.cancel()
+        return process.terminationReason == .exit ? process.terminationStatus : -1
+    }
 }
 
 /// Loads the Blackmagic RAW SDK: the copy inside Ase.app first, then any installed copy.

@@ -22,6 +22,7 @@ struct CatalogueOverview {
     var onTwoDrivesBytes: Int64 = 0
     var onlyOneCopyBytes: Int64 = 0
     var thumbnailsFailed: Int64 = 0
+    var clients: [(client: String, files: Int64, bytes: Int64)] = []
 }
 
 extension Catalog {
@@ -67,6 +68,7 @@ extension Catalog {
             """).first {
             o.onlyOneCopyBytes = max(0, row.int("bytes") - o.onTwoDrivesBytes)
         }
+        o.clients = clientTotals()
         return o
     }
 }
@@ -175,6 +177,28 @@ struct OverviewView: View {
                                    detail: "\(c.clips.formatted()) files · \(Format.bytes(c.bytes))",
                                    fraction: Double(c.bytes) / Double(max(biggest, 1)), tint: .pink)
                         }
+                    }
+                }
+            }
+
+            if !o.clients.isEmpty {
+                Panel("By client") {
+                    let biggest = o.clients.map(\.bytes).max() ?? 1
+                    ForEach(o.clients.prefix(12), id: \.client) { c in
+                        Button {
+                            if let id = model.clients.first(where: { $0.name == c.client })?.id {
+                                model.filter = SearchFilter(clientID: id, sort: .drive)
+                                model.selection = .search
+                            }
+                        } label: {
+                            BarRow(symbol: "person.crop.square", title: c.client,
+                                   detail: "\(c.files.formatted()) files · \(Format.bytes(c.bytes))",
+                                   fraction: Double(c.bytes) / Double(max(biggest, 1)), tint: .purple)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if o.clients.count > 12 {
+                        Text("and \(o.clients.count - 12) more").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }

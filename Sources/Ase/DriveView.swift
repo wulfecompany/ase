@@ -243,6 +243,14 @@ struct BrowseView: View {
     @State private var folder = ProcessInfo.processInfo.environment["ASE_DEMO_FOLDER"] ?? ""
     @State private var items: [FileRecord] = []
     @State private var selected: FileRecord.ID?
+    @State private var tags: [String: Set<Int64>] = [:]
+
+    /// Client names for a row: tags on it or on any folder above it.
+    private func clientNames(_ file: FileRecord) -> String {
+        let ids = tags.filter { $0.key == "" || $0.key == file.path || file.path.hasPrefix($0.key + "/") }
+            .values.flatMap { $0 }
+        return Set(ids).compactMap { id in model.clients.first { $0.id == id }?.name }.sorted().joined(separator: ", ")
+    }
 
     var body: some View {
         HSplitView {
@@ -258,6 +266,10 @@ struct BrowseView: View {
                         }
                     }
                     .width(min: 200, ideal: 320)
+                    TableColumn("Client") { file in
+                        Text(clientNames(file)).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .width(min: 60, ideal: 140)
                     TableColumn("Size") { file in Text(Format.bytes(file.size)).monospacedDigit() }
                         .width(min: 60, ideal: 90)
                     TableColumn("Modified") { file in
@@ -283,11 +295,13 @@ struct BrowseView: View {
             }
             .frame(minWidth: 260, idealWidth: 300, maxWidth: 420)
         }
+        .onChange(of: model.catalogueVersion) { tags = model.catalog.folderTags(driveID: drive.id) }
         .task(id: folder) {
             let catalog = model.catalog
             let id = drive.id
             let folder = self.folder
             items = await Task.detached { catalog.children(driveID: id, folder: folder) }.value
+            tags = catalog.folderTags(driveID: id)
             selected = ProcessInfo.processInfo.environment["ASE_DEMO_SCREEN"] == "browse" ? items.first?.id : nil
         }
     }

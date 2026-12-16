@@ -2,6 +2,12 @@
 
 All notable changes to Ase. Each version's notes are also shown in the update window.
 
+## 0.1.2 — 16 December 2026
+
+- **Use your catalogue on another Mac.** File ▸ Export Catalogue saves everything (drives, files, fingerprints, client tags and, if you like, thumbnails) as one `.asecatalog` file. Double-click it on another Mac to import. Importing merges drive by drive: whichever copy of a drive was scanned more recently wins, so nothing newer is overwritten.
+- **Clients.** Tag folders with the clients they belong to (right-click ▸ Clients…); the tag covers everything inside. Clients show in the details pane and in a new Browse column, you can filter search by client, and the Overview shows space by client.
+- **Client tags as CSV.** Export a folder list to match folders to clients (by hand or from your ClickUp list), then import client, drive and folder rows in bulk. Tags can be exported, edited and imported again.
+
 ## 0.1.1 — 16 December 2026
 
 - **New Overview screen** (top of the sidebar, ⌘1): big totals for everything catalogued, plus space by type, drive, year and camera, hours of footage, and how much of your data is backed up on two drives versus only one.

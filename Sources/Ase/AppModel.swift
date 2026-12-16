@@ -65,11 +65,146 @@ final class AppModel: ObservableObject {
 
     // MARK: Drives
 
+    /// Export/import in progress (the step being done), and the result to show afterwards.
+    @Published var transferStep: String?
+    @Published var transferMessage: String?
+
+    func exportCatalogue() {
+        guard transferStep == nil else { return }
+        let panel = NSSavePanel()
+        panel.title = "Export Catalogue"
+        panel.nameFieldStringValue = "Ase Catalogue \(Date().formatted(.iso8601.year().month().day())).\(CatalogTransfer.fileExtension)"
+        panel.allowedContentTypes = [.init(filenameExtension: CatalogTransfer.fileExtension) ?? .zip]
+        let include = NSButton(checkboxWithTitle: "Include thumbnails (bigger file)", target: nil, action: nil)
+        include.state = .on
+        panel.accessoryView = include
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let thumbs = include.state == .on
+        let catalog = self.catalog
+        transferStep = "Exporting…"
+        Task.detached {
+            let message: String
+            do {
+                let r = try CatalogTransfer.export(catalog, to: url, includeThumbnails: thumbs) { step in
+                    Task { @MainActor in self.transferStep = step }
+                }
+                let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map { Format.bytes(Int64($0)) } ?? ""
+                message = "Exported \(r.drives) drives and \(r.files.formatted()) files to \(url.lastPathComponent) (\(size)). Open it with Import Catalogue on the other Mac."
+            } catch {
+                message = "Export failed: \(error.localizedDescription)"
+            }
+            await MainActor.run { self.transferStep = nil; self.transferMessage = message }
+        }
+    }
+
+    func importCatalogue(from url: URL? = nil) {
+        guard transferStep == nil else { return }
+        if scanStatus != nil {
+            transferMessage = "Wait for the scan to finish (or stop it) before importing."
+            return
+        }
+        var source = url
+        if source == nil {
+            let panel = NSOpenPanel()
+            panel.title = "Import Catalogue"
+            panel.message = "Drives you don't have yet are added. For drives you already have, whichever copy was scanned more recently is kept."
+            panel.allowedContentTypes = [.init(filenameExtension: CatalogTransfer.fileExtension) ?? .zip, .zip]
+            guard panel.runModal() == .OK else { return }
+            source = panel.url
+        }
+        guard let source else { return }
+        let catalog = self.catalog
+        transferStep = "Importing…"
+        Task.detached {
+            let message: String
+            do {
+                let r = try CatalogTransfer.importCatalogue(from: source, into: catalog) { step in
+                    Task { @MainActor in self.transferStep = step }
+                }
+                message = r.summary
+            } catch {
+                message = "Import failed: \(error.localizedDescription)"
+            }
+            await MainActor.run {
+                self.transferStep = nil
+                self.transferMessage = message
+                self.reload()
+                self.runSearch()
+            }
+        }
+    }
+
     /// Bumped whenever the catalogue changes, so the Overview recalculates.
     @Published var catalogueVersion = 0
 
+    // MARK: Clients
+
+    struct ClientTarget: Identifiable {
+        let driveID: Int64
+        let path: String
+        let name: String
+        var id: String { "\(driveID):\(path)" }
+    }
+
+    @Published var clients: [Client] = []
+    /// The folder whose clients are being edited.
+    @Published var clientTarget: ClientTarget?
+
+    func editClients(_ file: FileRecord) {
+        clientTarget = ClientTarget(driveID: file.driveID, path: file.path, name: file.name)
+    }
+
+    func saveClients(_ ids: Set<Int64>, newNames: [String], for target: ClientTarget) {
+        var all = ids
+        for name in newNames { if let id = catalog.client(named: name) { all.insert(id) } }
+        catalog.setClients(all, driveID: target.driveID, path: target.path)
+        reload()
+        runSearch()
+    }
+
+    func exportClientTags() {
+        saveText(catalog.exportClientTagsCSV(), title: "Export Client Tags", name: "Ase client tags.csv")
+    }
+
+    func exportFolderList() {
+        saveText(catalog.exportFolderListCSV(), title: "Export Folder List", name: "Ase folders.csv")
+    }
+
+    func importClientTags() {
+        let panel = NSOpenPanel()
+        panel.title = "Import Client Tags"
+        panel.message = "A CSV with client, drive and folder columns. Tags are added to the ones you already have."
+        panel.allowedContentTypes = [.commaSeparatedText, .plainText]
+        let replace = NSButton(checkboxWithTitle: "Replace all existing client tags with this file", target: nil, action: nil)
+        panel.accessoryView = replace
+        panel.isAccessoryViewDisclosed = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            guard let text = try? String(contentsOf: url, encoding: .utf8) ?? String(contentsOf: url, encoding: .isoLatin1)
+            else { throw CatalogTransfer.TransferError.failed("Couldn't read \(url.lastPathComponent).") }
+            let result = try catalog.importClientTagsCSV(text, replace: replace.state == .on)
+            transferMessage = result.summary
+        } catch {
+            transferMessage = "Import failed: \(error.localizedDescription)"
+        }
+        reload()
+        runSearch()
+    }
+
+    private func saveText(_ text: String, title: String, name: String) {
+        let panel = NSSavePanel()
+        panel.title = title
+        panel.nameFieldStringValue = name
+        panel.allowedContentTypes = [.commaSeparatedText]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try text.write(to: url, atomically: true, encoding: .utf8) } catch {
+            transferMessage = "Couldn't save: \(error.localizedDescription)"
+        }
+    }
+
     func reload() {
         drives = catalog.drives()
+        clients = catalog.clients()
         catalogueVersion += 1
     }
 

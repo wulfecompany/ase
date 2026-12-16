@@ -106,6 +106,18 @@ enum SelfTest {
                                when, when, when.addingTimeInterval(-90 * 86400), id)
             print("Catalogued \(item.label)")
         }
+        // A few client tags, as if imported from ClickUp.
+        let tags = """
+        client,drive,folder,client_id,source
+        Harbour Coffee,Archive 01 · Clients,Clients/Harbour Coffee,,clickup
+        Harbour Coffee,Shoot SSD 2,2025-06-12 Harbour Coffee,,clickup
+        Kestrel Brewing,Archive 01 · Clients,Clients/Kestrel Brewing,,clickup
+        Kestrel Brewing,Old Projects 2023–24,2024/Kestrel Brewing,,clickup
+        Northside Physio,Archive 01 · Clients,Clients/Northside Physio,,clickup
+        Riverbend Dental,Old Projects 2023–24,2023/Riverbend Dental,,clickup
+        Summit Church,Shoot SSD 2,2025-11-03 Summit Church Christmas,,clickup
+        """
+        print(try catalog.importClientTagsCSV(tags, replace: true).summary)
     }
 }
 
@@ -147,5 +159,53 @@ enum Bench {
             }
         }
         exit(0)
+    }
+}
+
+
+/// Ase --export-catalogue <file> [--no-thumbnails] / --import-catalogue <file>  (for testing; uses ASE_DATA_DIR).
+enum TransferCLI {
+    static func runIfRequested() {
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--export-catalogue"), i + 1 < args.count {
+            let catalog = try! Catalog()
+            do {
+                let r = try CatalogTransfer.export(catalog, to: URL(fileURLWithPath: args[i + 1]),
+                                                   includeThumbnails: !args.contains("--no-thumbnails")) { print($0) }
+                print("Exported \(r.drives) drives, \(r.files) files")
+            } catch { print("Export failed: \(error.localizedDescription)") }
+            exit(0)
+        }
+        if let i = args.firstIndex(of: "--import-client-tags"), i + 1 < args.count {
+            let catalog = try! Catalog()
+            do {
+                let text = try String(contentsOf: URL(fileURLWithPath: args[i + 1]), encoding: .utf8)
+                print(try catalog.importClientTagsCSV(text, replace: args.contains("--replace")).summary)
+            } catch { print("Import failed: \(error.localizedDescription)") }
+            for c in catalog.clients() {
+                let n = catalog.search(SearchFilter(clientID: c.id, includeFolders: false)).total
+                print("client \(c.name): \(c.folders) folders tagged, \(n) files found by filter")
+            }
+            for t in catalog.clientTotals() { print("total \(t.client): \(t.files) files \(Format.bytes(t.bytes))") }
+            print("--- tags csv\n" + catalog.exportClientTagsCSV())
+            print("--- folders csv (first lines)\n" + catalog.exportFolderListCSV(depth: 2).split(separator: "\n").prefix(6).joined(separator: "\n"))
+            exit(0)
+        }
+        if let i = args.firstIndex(of: "--import-catalogue"), i + 1 < args.count {
+            let catalog = try! Catalog()
+            do {
+                let r = try CatalogTransfer.importCatalogue(from: URL(fileURLWithPath: args[i + 1]), into: catalog) { print($0) }
+                print(r.summary)
+                let thumbs = catalog.db.query("SELECT drive_id, id FROM files WHERE thumb = 1")
+                let present = thumbs.filter {
+                    FileManager.default.fileExists(atPath: AppPaths.thumbnail(drive: $0.int("drive_id"), file: $0.int("id")).path)
+                }.count
+                print("thumbnails on disk for thumb=1 rows: \(present)/\(thumbs.count)")
+                for t in ["harbour", "clip braw", "kestrel"] {
+                    print("search '\(t)': \(catalog.search(SearchFilter(text: t)).total)")
+                }
+            } catch { print("Import failed: \(error.localizedDescription)") }
+            exit(0)
+        }
     }
 }
