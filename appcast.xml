@@ -3,18 +3,19 @@
   <channel>
     <title>Ase</title>
     <item>
-      <title>Version 0.1.2</title>
-      <pubDate>Wed, 16 Dec 2026 06:35:05 +0000</pubDate>
-      <sparkle:version>3</sparkle:version>
-      <sparkle:shortVersionString>0.1.2</sparkle:shortVersionString>
+      <title>Version 0.1.3</title>
+      <pubDate>Wed, 16 Dec 2026 07:07:15 +0000</pubDate>
+      <sparkle:version>4</sparkle:version>
+      <sparkle:shortVersionString>0.1.3</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:fullReleaseNotesLink>https://wulfecompany.github.io/ase/changelog.html</sparkle:fullReleaseNotesLink>
       <description><![CDATA[<ul>
-<li><strong>Use your catalogue on another Mac.</strong> File ▸ Export Catalogue saves everything (drives, files, fingerprints, client tags and, if you like, thumbnails) as one <code>.asecatalog</code> file. Double-click it on another Mac to import. Importing merges drive by drive: whichever copy of a drive was scanned more recently wins, so nothing newer is overwritten.</li>
-<li><strong>Clients.</strong> Tag folders with the clients they belong to (right-click ▸ Clients…); the tag covers everything inside. Clients show in the details pane and in a new Browse column, you can filter search by client, and the Overview shows space by client.</li>
-<li><strong>Client tags as CSV.</strong> Export a folder list to match folders to clients (by hand or from your ClickUp list), then import client, drive and folder rows in bulk. Tags can be exported, edited and imported again.</li>
+<li><strong>Scan several drives at once.</strong> Different drives now scan side by side instead of waiting in a queue (a second scan of the same drive still waits its turn).</li>
+<li><strong>Progress you can see from anywhere.</strong> A card at the bottom of the sidebar shows each drive's step, progress and time left, with a total when more than one is scanning. Scanning drives get a progress ring in the sidebar, and the Dock icon shows a progress bar with a badge for how many drives are scanning. Each drive can be stopped on its own.</li>
+<li>Sidebar file counts and the Overview now update during long scans, not just at the end.</li>
+<li><strong>Fix:</strong> when two scans overlapped, adding a new drive could fail silently and the scan could be attached to a different drive, removing that drive's files from the catalogue. Ase now checks every drive record before scanning and never reuses an id after a failed write.</li>
 </ul>]]></description>
-      <enclosure url="https://github.com/wulfecompany/ase/releases/download/v0.1.2/Ase-0.1.2.zip" sparkle:edSignature="DC0dOkGE2V5xbqeavN24NXM4oC6WTXpz/x6Hmg41JX8ZFrCig1EkMuoRVOyBp7hKFGxZKAE3A60LjJL2QRoPCg==" length="7972354" type="application/octet-stream"/>
+      <enclosure url="https://github.com/wulfecompany/ase/releases/download/v0.1.3/Ase-0.1.3.zip" sparkle:edSignature="2hktfodBKb2BXwL1LIOGSrRXwTtA+jiHtn2uf8ZcG+wTjH7Oco8ceIW80pvrZEnp55+FnGqGld322ZKBqjqpAA==" length="8014307" type="application/octet-stream"/>
     </item>
   </channel>
 </rss>
