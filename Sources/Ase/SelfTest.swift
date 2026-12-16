@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// Headless checks, run with: Ase --selftest <folder>  (set ASE_DATA_DIR to a throwaway folder).
@@ -33,7 +34,7 @@ enum SelfTest {
     static func run(_ folder: URL) async throws {
         let catalog = try Catalog()
         let volume = MountedVolume(testFolder: folder, id: "selftest-\(folder.path)")
-        let driveID = catalog.addOrUpdateDrive(volume: volume)
+        let driveID = catalog.addOrUpdateDrive(volume: volume)!
         let options = ScanOptions(mediaInfo: true, thumbnails: true, fingerprints: true, fullHashes: true)
         let started = Date()
         var phases: [String] = []
@@ -98,7 +99,7 @@ enum SelfTest {
         ]
         for item in demo {
             let volume = MountedVolume(testFolder: drives.appendingPathComponent(item.folder), id: "demo-\(item.folder)")
-            let id = catalog.addOrUpdateDrive(volume: volume)
+            let id = catalog.addOrUpdateDrive(volume: volume)!
             catalog.updateDriveDetails(id: id, label: item.label, location: item.location, notes: item.notes)
             try await Scanner(volume: volume, driveID: id, options: item.options) { _ in }.run()
             let when = Date().addingTimeInterval(-item.daysAgo * 86400)
@@ -207,5 +208,23 @@ enum TransferCLI {
             } catch { print("Import failed: \(error.localizedDescription)") }
             exit(0)
         }
+    }
+}
+
+
+/// Ase --dock-preview <png> <progress>: draws the Dock icon with a progress bar, for checking how it looks.
+enum DockPreview {
+    static func runIfRequested() {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--dock-preview"), i + 2 < args.count else { return }
+        _ = NSApplication.shared
+        NSApp.applicationIconImage = NSImage(contentsOf: Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
+                                             ?? URL(fileURLWithPath: "Resources/AppIcon.icns"))
+        let view = DockProgressView(frame: NSRect(x: 0, y: 0, width: 256, height: 256))
+        view.progress = Double(args[i + 2]) ?? 0.4
+        let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: args[i + 1]))
+        exit(0)
     }
 }

@@ -2,6 +2,13 @@
 
 All notable changes to Ase. Each version's notes are also shown in the update window.
 
+## 0.1.3 — 16 December 2026
+
+- **Scan several drives at once.** Different drives now scan side by side instead of waiting in a queue (a second scan of the same drive still waits its turn).
+- **Progress you can see from anywhere.** A card at the bottom of the sidebar shows each drive's step, progress and time left, with a total when more than one is scanning. Scanning drives get a progress ring in the sidebar, and the Dock icon shows a progress bar with a badge for how many drives are scanning. Each drive can be stopped on its own.
+- Sidebar file counts and the Overview now update during long scans, not just at the end.
+- **Fix:** when two scans overlapped, adding a new drive could fail silently and the scan could be attached to a different drive, removing that drive's files from the catalogue. Ase now checks every drive record before scanning and never reuses an id after a failed write.
+
 ## 0.1.2 — 16 December 2026
 
 - **Use your catalogue on another Mac.** File ▸ Export Catalogue saves everything (drives, files, fingerprints, client tags and, if you like, thumbnails) as one `.asecatalog` file. Double-click it on another Mac to import. Importing merges drive by drive: whichever copy of a drive was scanned more recently wins, so nothing newer is overwritten.

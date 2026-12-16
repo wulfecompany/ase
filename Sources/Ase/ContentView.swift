@@ -48,7 +48,8 @@ struct Sidebar: View {
                 }
                 ForEach(model.drives) { drive in
                     DriveRow(drive: drive, connected: model.isConnected(drive),
-                             reconnected: model.reconnected.contains(drive.id))
+                             reconnected: model.reconnected.contains(drive.id),
+                             progress: model.scan(for: drive.id)?.status.overall)
                         .tag(SidebarItem.drive(drive.id))
                 }
             }
@@ -69,7 +70,12 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom) { CatalogueTotals() }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 0) {
+                ScanProgressCard()
+                CatalogueTotals()
+            }
+        }
     }
 }
 
@@ -77,13 +83,18 @@ struct DriveRow: View {
     let drive: Drive
     let connected: Bool
     let reconnected: Bool
+    var progress: Double? = nil
 
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
                     Text(drive.displayName).lineLimit(1)
-                    if reconnected {
+                    if let progress {
+                        Spacer(minLength: 2)
+                        ProgressView(value: max(0.02, progress)).progressViewStyle(.circular).controlSize(.mini)
+                            .help("Scanning: \(progress.formatted(.percent.precision(.fractionLength(0))))")
+                    } else if reconnected {
                         Image(systemName: "arrow.triangle.2.circlepath")
                             .font(.caption2).foregroundStyle(.orange)
                             .help("Just plugged in. Rescan to pick up changes.")
@@ -113,39 +124,14 @@ struct CatalogueTotals: View {
     }
 }
 
-// MARK: Scan progress bar
+// MARK: Scan progress
 
+/// Bottom of the window: what the last scan did (progress itself is in the sidebar and the Dock).
 struct ScanBar: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        if let status = model.scanStatus {
-            VStack(spacing: 0) {
-                Divider()
-                HStack(spacing: 12) {
-                    ProgressView().controlSize(.small)
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Text("\(status.driveName): \(status.phase)").fontWeight(.medium)
-                            Text(progressText(status)).foregroundStyle(.secondary).monospacedDigit()
-                            if let left = status.remaining { Text("· \(left)").foregroundStyle(.secondary) }
-                            if !model.scanQueue.isEmpty {
-                                Text("· \(model.scanQueue.count) more queued").foregroundStyle(.secondary)
-                            }
-                        }
-                        if let fraction = status.fraction {
-                            ProgressView(value: fraction).progressViewStyle(.linear)
-                        }
-                        Text(status.detail).font(.caption).foregroundStyle(.secondary)
-                            .lineLimit(1).truncationMode(.middle)
-                    }
-                    Spacer()
-                    Button("Stop") { model.cancelScan() }
-                }
-                .padding(.horizontal, 16).padding(.vertical, 10)
-            }
-            .background(.bar)
-        } else if let message = model.lastScanMessage {
+        if !model.isScanning, let message = model.lastScanMessage {
             VStack(spacing: 0) {
                 Divider()
                 HStack {
@@ -159,11 +145,92 @@ struct ScanBar: View {
             .background(.bar)
         }
     }
+}
 
-    private func progressText(_ s: ScanStatus) -> String {
-        if s.bytesTotal > 0 { return "\(Format.bytes(s.bytesDone)) of \(Format.bytes(s.bytesTotal))" }
-        if s.total > 0 { return "\(s.done.formatted()) of \(s.total.formatted())" }
-        return s.done > 0 ? "\(s.done.formatted()) found" : ""
+/// Bottom of the sidebar while scanning: overall progress, then one row per drive.
+struct ScanProgressCard: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        if model.isScanning {
+            VStack(alignment: .leading, spacing: 10) {
+                if model.scans.count > 1 || !model.scanQueue.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("Scanning \(model.scans.count) drive\(model.scans.count == 1 ? "" : "s")")
+                                .fontWeight(.semibold)
+                            Spacer()
+                            Text((model.overallProgress ?? 0).formatted(.percent.precision(.fractionLength(0))))
+                                .monospacedDigit().foregroundStyle(.secondary)
+                        }
+                        ProgressView(value: model.overallProgress ?? 0).tint(.indigo)
+                        if !model.scanQueue.isEmpty {
+                            Text("\(model.scanQueue.count) more waiting").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Divider()
+                }
+                ForEach(model.scans) { scan in
+                    ScanRow(scan: scan)
+                }
+            }
+            .font(.callout)
+            .padding(12)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary))
+            .padding(.horizontal, 10)
+            .padding(.bottom, 4)
+        }
+    }
+}
+
+private struct ScanRow: View {
+    @EnvironmentObject var model: AppModel
+    let scan: AppModel.ActiveScan
+
+    var body: some View {
+        let s = scan.status
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Button { model.selection = .drive(scan.driveID) } label: {
+                    Text(scan.name).fontWeight(.medium).lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                Spacer()
+                Text(s.overall.formatted(.percent.precision(.fractionLength(0))))
+                    .monospacedDigit().foregroundStyle(.secondary)
+                Button { model.cancelScan(driveID: scan.driveID) } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Stop scanning \(scan.name). What's done so far is kept.")
+            }
+            if s.fraction == nil {
+                ProgressView().progressViewStyle(.linear)
+            } else {
+                ProgressView(value: s.overall)
+            }
+            Text(s.steps > 1 && s.step > 0 ? "\(s.phase) · step \(s.step) of \(s.steps)" : s.phase)
+                .font(.caption).lineLimit(1)
+            let numbers = counts(s)
+            if !numbers.isEmpty {
+                Text(numbers).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+            }
+        }
+        .help(s.detail)
+    }
+
+    private func counts(_ s: ScanStatus) -> String {
+        var parts: [String] = []
+        if s.bytesTotal > 0 {
+            parts.append("\(Format.bytes(s.bytesDone)) of \(Format.bytes(s.bytesTotal))")
+        } else if s.total > 0 {
+            parts.append("\(s.done.formatted()) of \(s.total.formatted())")
+        } else if s.done > 0 {
+            parts.append("\(s.done.formatted()) found")
+        }
+        if let left = s.remaining { parts.append(left) }
+        return parts.joined(separator: " · ")
     }
 }
 

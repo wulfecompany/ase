@@ -44,7 +44,7 @@ struct DriveView: View {
                 }
             }
         }
-        .task(id: model.scanStatus == nil) { await loadCoverage() }
+        .task(id: model.scan(for: drive.id) == nil) { await loadCoverage() }
     }
 
     private func loadCoverage() async {

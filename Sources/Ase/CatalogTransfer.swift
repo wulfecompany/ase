@@ -138,15 +138,24 @@ enum CatalogTransfer {
                     db.execute("DELETE FROM main.files WHERE drive_id = ?", driveID)
                     let sets = driveColumns.map { "\($0) = (SELECT \($0) FROM src.drives WHERE id = ?)" }
                         .joined(separator: ", ")
-                    db.execute("UPDATE main.drives SET \(sets) WHERE id = ?",
-                               arguments: Array(repeating: srcID as Any?, count: driveColumns.count) + [driveID])
+                    guard db.execute("UPDATE main.drives SET \(sets) WHERE id = ?",
+                                     arguments: Array(repeating: srcID as Any?, count: driveColumns.count) + [driveID])
+                    else {
+                        db.script("ROLLBACK")
+                        throw TransferError.failed("Couldn't update \(name).")
+                    }
                     try? fm.removeItem(at: AppPaths.thumbnails.appendingPathComponent("\(driveID)"))
                     result.updated.append(name)
                 } else {
                     let list = driveColumns.joined(separator: ", ")
-                    db.execute("INSERT INTO main.drives(volume_id, \(list)) SELECT volume_id, \(list) FROM src.drives WHERE id = ?",
-                               srcID)
-                    driveID = db.lastInsertId
+                    guard db.execute("INSERT INTO main.drives(volume_id, \(list)) SELECT volume_id, \(list) FROM src.drives WHERE id = ?",
+                                     srcID),
+                          let newID = db.query("SELECT id FROM main.drives WHERE volume_id = ?", volumeID).first?.int("id")
+                    else {
+                        db.script("ROLLBACK")
+                        throw TransferError.failed("Couldn't add \(name).")
+                    }
+                    driveID = newID
                     // Drive ids can be reused after a drive is removed: never inherit its old thumbnails.
                     try? fm.removeItem(at: AppPaths.thumbnails.appendingPathComponent("\(driveID)"))
                     result.added.append(name)

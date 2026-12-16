@@ -54,7 +54,7 @@ final class Database {
             throw NSError(domain: "Ase.Database", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "Couldn't open the database: \(message)"])
         }
-        sqlite3_busy_timeout(handle, 10_000)
+        sqlite3_busy_timeout(handle, 60_000)
         if !readOnly { script("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=NORMAL;") }
     }
 

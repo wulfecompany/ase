@@ -29,10 +29,9 @@ final class AppModel: ObservableObject {
     @Published var showGrid = true
 
     // Scanning
-    @Published var scanStatus: ScanStatus?
+    @Published var scans: [ActiveScan] = []
     @Published var scanQueue: [(MountedVolume, ScanOptions)] = []
     @Published var lastScanMessage: String?
-    private var scanner: Scanner?
 
     /// Catalogued drives that were just plugged in, offered a rescan.
     @Published var reconnected: Set<Int64> = []
@@ -99,7 +98,7 @@ final class AppModel: ObservableObject {
 
     func importCatalogue(from url: URL? = nil) {
         guard transferStep == nil else { return }
-        if scanStatus != nil {
+        if isScanning {
             transferMessage = "Wait for the scan to finish (or stop it) before importing."
             return
         }
@@ -253,7 +252,10 @@ final class AppModel: ObservableObject {
     }
 
     func addDrive(_ volume: MountedVolume, options: ScanOptions) {
-        let id = catalog.addOrUpdateDrive(volume: volume)
+        guard let id = catalog.addOrUpdateDrive(volume: volume) else {
+            lastScanMessage = "Couldn't add \(volume.name) to the catalogue right now. Try again in a moment."
+            return
+        }
         reload()
         selection = .drive(id)
         enqueueScan(volume, options: options)
@@ -280,59 +282,126 @@ final class AppModel: ObservableObject {
 
     // MARK: Scanning
 
-    var isScanning: Bool { scanStatus != nil }
+    /// A scan in progress. Different drives scan at the same time; scans of the same drive wait their turn.
+    struct ActiveScan: Identifiable {
+        let driveID: Int64
+        let volume: MountedVolume
+        let scanner: Scanner
+        var status: ScanStatus
+        var id: Int64 { driveID }
+        var name: String
+    }
+
+    var isScanning: Bool { !scans.isEmpty }
+
+    func scan(for driveID: Int64) -> ActiveScan? { scans.first { $0.driveID == driveID } }
+
+    /// Progress across every running and queued scan (queued ones count as not started).
+    var overallProgress: Double? {
+        guard isScanning else { return nil }
+        let total = scans.reduce(0) { $0 + $1.status.overall }
+        return total / Double(scans.count + scanQueue.count)
+    }
 
     func enqueueScan(_ volume: MountedVolume, options: ScanOptions) {
         if let id = drives.first(where: { $0.volumeID == volume.volumeID })?.id { reconnected.remove(id) }
         scanQueue.append((volume, options))
-        if scanner == nil { startNextScan() }
+        startScans()
     }
 
-    private func startNextScan() {
-        guard !scanQueue.isEmpty else { return }
-        let (volume, options) = scanQueue.removeFirst()
-        let driveID = catalog.addOrUpdateDrive(volume: volume)
+    /// Starts every queued scan whose drive isn't already being scanned.
+    private func startScans() {
+        var index = 0
+        while index < scanQueue.count {
+            let (volume, options) = scanQueue[index]
+            if scans.contains(where: { $0.volume.volumeID == volume.volumeID }) { index += 1; continue }
+            scanQueue.remove(at: index)
+            start(volume, options)
+        }
+        updateDock()
+    }
+
+    private func start(_ volume: MountedVolume, _ options: ScanOptions) {
+        guard let driveID = catalog.addOrUpdateDrive(volume: volume) else {
+            lastScanMessage = "Couldn't start scanning \(volume.name): the catalogue was busy. Try again in a moment."
+            return
+        }
         reload()
+        let name = drive(driveID)?.displayName ?? volume.name
         do {
             let scanner = try Scanner(volume: volume, driveID: driveID, options: options) { status in
                 Task { @MainActor [weak self] in
-                    if self?.scanner != nil { self?.scanStatus = status }
+                    guard let self, let i = self.scans.firstIndex(where: { $0.driveID == driveID }) else { return }
+                    self.scans[i].status = status
+                    self.updateDock()
+                    // Keep the sidebar counts and Overview moving during long scans.
+                    if Date().timeIntervalSince(self.lastLiveReload) > 10 {
+                        self.lastLiveReload = Date()
+                        self.reload()
+                    }
                 }
             }
-            self.scanner = scanner
-            scanStatus = ScanStatus(driveName: volume.name, phase: "Starting")
+            scans.append(ActiveScan(driveID: driveID, volume: volume, scanner: scanner,
+                                    status: ScanStatus(driveName: name, phase: "Starting"), name: name))
             lastScanMessage = nil
             Task.detached(priority: .utility) {
                 let message: String
                 do {
                     try await scanner.run()
-                    message = "Finished scanning \(volume.name)."
+                    message = "Finished scanning \(name)."
                 } catch is CancellationError {
-                    message = "Stopped scanning \(volume.name). What was done so far is saved."
+                    message = "Stopped scanning \(name). What was done so far is saved."
                 } catch {
                     message = error.localizedDescription
                     Log.write("Scan error on \(volume.name): \(error.localizedDescription)")
                 }
-                await MainActor.run { [weak self] in self?.scanEnded(message) }
+                await MainActor.run { [weak self] in self?.scanEnded(driveID: driveID, message: message) }
             }
         } catch {
             lastScanMessage = "Couldn't start the scan: \(error.localizedDescription)"
-            startNextScan()
         }
     }
 
-    private func scanEnded(_ message: String) {
-        scanner = nil
-        scanStatus = nil
+    private func scanEnded(driveID: Int64, message: String) {
+        scans.removeAll { $0.driveID == driveID }
         lastScanMessage = message
         reload()
         runSearch()
-        startNextScan()
+        startScans()
+        if !isScanning { NSApp.requestUserAttention(.informationalRequest) }
     }
 
-    func cancelScan() {
-        scanQueue.removeAll()
-        scanner?.cancel()
+    /// Stops one drive's scan (and anything queued for it), or every scan.
+    func cancelScan(driveID: Int64? = nil) {
+        if let driveID {
+            let volumeID = scan(for: driveID)?.volume.volumeID ?? drive(driveID)?.volumeID
+            scanQueue.removeAll { $0.0.volumeID == volumeID }
+            scan(for: driveID)?.scanner.cancel()
+        } else {
+            scanQueue.removeAll()
+            scans.forEach { $0.scanner.cancel() }
+        }
+    }
+
+    // MARK: Dock
+
+    private var lastDockUpdate = Date.distantPast
+    private var lastLiveReload = Date()
+
+    /// Shows overall scan progress on the Dock icon, and how many drives are scanning when it's more than one.
+    private func updateDock() {
+        let tile = NSApp.dockTile
+        guard let progress = overallProgress else {
+            if tile.contentView != nil { tile.contentView = nil; tile.badgeLabel = nil; tile.display() }
+            return
+        }
+        guard Date().timeIntervalSince(lastDockUpdate) > 0.5 || tile.contentView == nil else { return }
+        lastDockUpdate = Date()
+        let view = (tile.contentView as? DockProgressView) ?? DockProgressView()
+        view.progress = progress
+        tile.contentView = view
+        tile.badgeLabel = scans.count > 1 ? "\(scans.count)" : nil
+        tile.display()
     }
 
     // MARK: Search
@@ -382,6 +451,19 @@ final class AppModel: ObservableObject {
         case "card":
             selection = .cardCheck
         case "overview":
+            selection = .overview
+        case "scanning":
+            // Scan every demo drive at once (use an empty ASE_DATA_DIR and ASE_SCAN_TEST_DELAY to watch).
+            if let folder = env["ASE_DEMO_DRIVES"] {
+                let root = URL(fileURLWithPath: folder)
+                for name in (try? FileManager.default.contentsOfDirectory(atPath: folder))?.sorted() ?? [] {
+                    var isDir: ObjCBool = false
+                    guard FileManager.default.fileExists(atPath: root.appendingPathComponent(name).path, isDirectory: &isDir),
+                          isDir.boolValue else { continue }
+                    enqueueScan(MountedVolume(testFolder: root.appendingPathComponent(name), id: "demo-\(name)"),
+                                options: ScanOptions(mediaInfo: true, thumbnails: true, fingerprints: true, fullHashes: true))
+                }
+            }
             selection = .overview
         default:
             filter.text = env["ASE_DEMO_SEARCH"] ?? ""

@@ -305,11 +305,12 @@ final class Catalog {
     func drive(volumeID: String) -> Drive? { drives().first { $0.volumeID == volumeID } }
 
     @discardableResult
-    func addOrUpdateDrive(volume: MountedVolume) -> Int64 {
+    /// The drive's id, adding it if it's new. Nil if the catalogue couldn't be written (e.g. it stayed busy).
+    func addOrUpdateDrive(volume: MountedVolume) -> Int64? {
         db.locked { addOrUpdateDriveLocked(volume: volume) }
     }
 
-    private func addOrUpdateDriveLocked(volume: MountedVolume) -> Int64 {
+    private func addOrUpdateDriveLocked(volume: MountedVolume) -> Int64? {
         let now = Date()
         if let existing = db.query("SELECT id FROM drives WHERE volume_id = ?", volume.volumeID).first {
             let id = existing.int("id")
@@ -317,11 +318,17 @@ final class Catalog {
                        volume.name, volume.capacity, volume.freeSpace, volume.format, now, id)
             return id
         }
-        db.execute("""
+        let inserted = db.execute("""
             INSERT INTO drives(volume_id, name, capacity, free_space, format, added_at, last_seen)
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """, volume.volumeID, volume.name, volume.capacity, volume.freeSpace, volume.format, now, now)
-        return db.lastInsertId
+        // Never trust lastInsertId after a failed insert: it still holds an earlier row's id (another drive's).
+        // Look the drive up by its identity instead.
+        guard inserted else {
+            Log.write("Couldn't add drive \(volume.name): \(db.lastError)")
+            return nil
+        }
+        return db.query("SELECT id FROM drives WHERE volume_id = ?", volume.volumeID).first?.int("id")
     }
 
     func updateDriveDetails(id: Int64, label: String, location: String, notes: String) {

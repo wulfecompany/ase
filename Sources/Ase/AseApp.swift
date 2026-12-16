@@ -38,6 +38,7 @@ struct AseApp: App {
         SelfTest.runIfRequested()
         Bench.runIfRequested()
         TransferCLI.runIfRequested()
+        DockPreview.runIfRequested()
     }
 
     var body: some Scene {
@@ -90,7 +91,7 @@ struct AseApp: App {
                 Button("Card Check…") { model.selection = .cardCheck }
                     .keyboardShortcut("k", modifiers: [.command])
                 Divider()
-                Button("Stop Scan") { model.cancelScan() }
+                Button(model.scans.count > 1 ? "Stop All Scans" : "Stop Scan") { model.cancelScan() }
                     .disabled(!model.isScanning)
                     .keyboardShortcut(".", modifiers: [.command])
             }

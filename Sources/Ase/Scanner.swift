@@ -33,11 +33,21 @@ struct ScanStatus: Equatable {
     var bytesTotal: Int64 = 0
     var started = Date()
     var phaseStarted = Date()
+    /// Which stage of the scan this is (1-based) out of how many, for the overall progress.
+    var step = 0
+    var steps = 1
 
     var fraction: Double? {
         if bytesTotal > 0 { return min(1, Double(bytesDone) / Double(bytesTotal)) }
         if total > 0 { return min(1, Double(done) / Double(total)) }
         return nil
+    }
+
+    /// Progress through the whole scan, all stages together. The file-listing stage has no known total,
+    /// so it counts as zero until it's done.
+    var overall: Double {
+        guard step > 0 else { return 0 }
+        return min(1, (Double(step - 1) + (fraction ?? 0)) / Double(max(steps, 1)))
     }
 
     /// Rough time left in this phase, once there's enough to go on.
@@ -87,6 +97,11 @@ final class Scanner {
         self.report = report
         catalog = try Catalog()
         status.driveName = volume.name
+        // Safety: the drive record must be this drive, or the scan could tidy away another drive's files.
+        guard catalog.db.query("SELECT volume_id FROM drives WHERE id = ?", driveID).first?.string("volume_id")
+                == volume.volumeID else {
+            throw ScanError(message: "Couldn't match \(volume.name) to its catalogue entry. Nothing was changed.")
+        }
     }
 
     /// Folder names never worth listing: caches and system folders. Hidden (dot) files are skipped too.
@@ -98,6 +113,8 @@ final class Scanner {
 
     func run() async throws {
         Log.write("Scan started: \(volume.name) (\(options.summary)\(options.folder.map { ", folder \($0)" } ?? ""))")
+        status.steps = max(1, [options.updateList, options.mediaInfo || options.thumbnails,
+                                options.fingerprints || options.fullHashes].filter { $0 }.count)
         if options.updateList { try listFiles() }
         if options.thumbnails && options.retryFailedThumbnails {
             let (scope, scopeArgs) = scopeCondition()
@@ -113,6 +130,7 @@ final class Scanner {
 
     private func setPhase(_ phase: String, total: Int64 = 0, bytesTotal: Int64 = 0) {
         status.phase = phase
+        status.step += 1
         status.detail = ""
         status.done = 0
         status.total = total
@@ -128,6 +146,10 @@ final class Scanner {
         lastReport = now
         report(status)
     }
+
+    /// Test hook: ASE_SCAN_TEST_DELAY=<seconds> slows every file down, to watch progress on small test drives.
+    private static let testDelay = Double(ProcessInfo.processInfo.environment["ASE_SCAN_TEST_DELAY"] ?? "") ?? 0
+    private func pace() { if Self.testDelay > 0 { Thread.sleep(forTimeInterval: Self.testDelay) } }
 
     private func checkStillRunning() throws {
         if isCancelled { throw CancellationError() }
@@ -193,6 +215,8 @@ final class Scanner {
         var pending = 0
         db.script("BEGIN IMMEDIATE")
         var inTransaction = true
+        // Commit often (by count or time) so other drives scanning at the same time aren't kept waiting.
+        var batchStarted = Date()
         defer { if inTransaction { db.script("COMMIT") } }
 
         while let url = enumerator.nextObject() as? URL {
@@ -223,14 +247,16 @@ final class Scanner {
             }
             status.done += 1
             status.detail = path
+            pace()
             pending += 1
-            if pending >= 2000 {
+            if pending >= 2000 || Date().timeIntervalSince(batchStarted) > 0.5 {
                 db.script("COMMIT")
                 inTransaction = false
                 try checkStillRunning()
                 db.script("BEGIN IMMEDIATE")
                 inTransaction = true
                 pending = 0
+                batchStarted = Date()
             }
             publish()
         }
@@ -337,6 +363,7 @@ final class Scanner {
                 if let thumbResult { saveThumb?.run(thumbResult, reason, id) }
                 status.done += 1
                 publish()
+                pace()
                 try checkStillRunning()
                 addNext()
             }
@@ -360,6 +387,7 @@ final class Scanner {
             """)
         for row in rows {
             try checkStillRunning()
+            pace()
             let url = absolute(row.string("path"))
             let size = row.int("size")
             let rowStart = status.bytesDone
