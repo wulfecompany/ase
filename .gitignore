@@ -1,0 +1,7 @@
+.build/
+build/
+releases/
+tools/sparkle/
+*.xcodeproj
+.DS_Store
+.swiftpm/

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ase Help</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="images/icon.png">
+</head>
+<body>
+<header class="top">
+  <div class="inner">
+    <img src="images/icon.png" alt="">
+    <div>
+      <h1>Ase</h1>
+      <p>The all-seeing eye: search every drive you own, even when it's in the cupboard.</p>
+    </div>
+    <nav>
+      <a href="changelog.html">What's new</a>
+      <a href="https://github.com/wulfecompany/ase/releases/latest">Download</a>
+      <a href="https://github.com/wulfecompany/ase/issues">Report a problem</a>
+    </nav>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="toc">
+    <a href="#overview">What Ase does</a>
+    <a href="#install">Install</a>
+    <a href="#add">Add a drive</a>
+    <a href="#scans">Scan levels</a>
+    <a href="#search">Search</a>
+    <a href="#drives">Drives</a>
+    <a href="#browse">Browse a drive</a>
+    <a href="#card-check">Card Check</a>
+    <a href="#formats">Supported formats</a>
+    <a href="#settings">Settings</a>
+    <a href="#updates">Updates</a>
+    <a href="#backup">Backing up the catalogue</a>
+    <a href="#faq">Questions</a>
+  </aside>
+
+  <main>
+    <h2 id="overview">What Ase does</h2>
+    <p>Plug in a hard drive and Ase makes a catalogue of everything on it: every file and folder, its size and dates, and if you like a thumbnail and a fingerprint. Unplug the drive and you can still search it. Do this for every drive and you have one place to find any file and see which drive it's on, without plugging drives in and out.</p>
+    <p>Ase can also check a camera card (or any folder) against the catalogue and tell you which files are already safely on another drive, so you can wipe the card with confidence.</p>
+    <img class="shot" src="images/search.png" alt="Searching for “harbour” across three drives, with a BRAW clip selected and its details on the right">
+    <p class="caption">Searching every drive at once. The selected BRAW clip is on Archive 01, which isn't plugged in, and Ase shows the other drives that hold a copy.</p>
+
+    <h2 id="install">Install</h2>
+    <ol>
+      <li>Download <strong>Ase-x.y.z.zip</strong> from the <a href="https://github.com/wulfecompany/ase/releases/latest">latest release</a> and open it.</li>
+      <li>Drag <strong>Ase</strong> into your <strong>Applications</strong> folder.</li>
+      <li>Open Ase. macOS says it can't check the app for malicious software, because Ase isn't registered with Apple. Click <strong>Done</strong> (not Move to Bin).</li>
+      <li>Open <strong>System Settings ▸ Privacy &amp; Security</strong>, scroll down to the message about Ase and click <strong>Open Anyway</strong>, then enter your password.</li>
+      <li>The first time Ase reads a drive, macOS asks to let it access files on removable volumes. Click <strong>Allow</strong>.</li>
+    </ol>
+    <div class="note">You only do steps 3 and 4 once. After that, Ase updates itself.</div>
+
+    <h2 id="add">Add a drive</h2>
+    <ol>
+      <li>Plug in the drive. It appears in the sidebar under <strong>Plugged In, Not Catalogued</strong>.</li>
+      <li>Click it, then <strong>Add to Catalogue…</strong></li>
+      <li>Choose what to collect (see <a href="#scans">scan levels</a>) and click <strong>Add and Scan</strong>.</li>
+    </ol>
+    <p>The bar at the bottom of the window shows progress and time left. You can keep searching while it works. Click <strong>Stop</strong> any time: what's done so far is kept, and the next scan carries on from there.</p>
+    <div class="note">Give drives a <strong>label</strong> that matches what's written on them, and say where they're <strong>kept</strong>. When you find a file, Ase shows you both, so you know which drive to fetch.</div>
+
+    <h2 id="scans">Scan levels</h2>
+    <p>The file list is always made. Everything else is optional, and you can add it later: do a quick pass on every drive first, then come back for thumbnails and hashes when you have time. Ase only does what's missing, and when you rescan it only redoes files that have changed.</p>
+    <table>
+      <tr><th>Level</th><th>What you get</th><th>Speed</th></tr>
+      <tr><td>File list</td><td>Every file and folder, sizes, dates. Enough to search.</td><td>Minutes, even for a full drive</td></tr>
+      <tr><td>Media details</td><td>Resolution, length, frame rate, codec, camera model, shooting date</td><td>Quick</td></tr>
+      <tr><td>Thumbnails</td><td>A picture of each image and document; a 2×2 grid of frames for each video</td><td>Medium: depends on how much media there is</td></tr>
+      <tr><td>Fingerprints</td><td>A quick ID made from 3 MB of each file. Lets Ase find copies and check cards.</td><td>Quick</td></tr>
+      <tr><td>Full hashes</td><td>An ID of every byte. Proves two copies are identical.</td><td>Slow: about 2 hours per TB on a spinning drive</td></tr>
+    </table>
+    <p>To do just one folder (say, the project you're working on), tick <strong>Only one folder</strong> in the scan window.</p>
+
+    <h2 id="search">Search</h2>
+    <p>Type part of a file or folder name in the search box at the top right. Every word you type has to appear somewhere in the file's name or its folder path, so <code>kestrel interview</code> finds <em>KB_interview_cam_A.mov</em> in the <em>Kestrel Brewing</em> folder. Files whose own name matches come first.</p>
+    <ul>
+      <li>Narrow it down with the menus above the results: type (images, video, audio, documents, folders), drive, and size.</li>
+      <li>Switch between thumbnails and a list with the buttons in the toolbar.</li>
+      <li>Click a result for its details on the right: which drive, where on it, where that drive is kept, size, length, camera, and any <strong>copies on other drives</strong>.</li>
+      <li>If the drive is plugged in, double-click to open the file, or right-click ▸ <strong>Show in Finder</strong>.</li>
+    </ul>
+    <img class="shot" src="images/search-list.png" alt="List view of search results with columns for name, drive, folder, size and date">
+    <p class="caption">List view. The R3D file's drive isn't plugged in, so Ase says which drive to fetch.</p>
+    <div class="note">“No other copies found” means it's the only copy Ase knows of. That's worth backing up.</div>
+
+    <h2 id="drives">Drives</h2>
+    <p>Click a drive in the sidebar to see what's catalogued for it. A green drive icon means it's plugged in right now.</p>
+    <img class="shot" src="images/drive.png" alt="A drive's overview: label, location, notes, capacity and how much has been scanned">
+    <ul>
+      <li><strong>Label, Kept at, Notes:</strong> type straight in; it saves as you go.</li>
+      <li><strong>What's in the catalogue</strong> shows how far each scan level has got, so you can see which drives still need thumbnails or hashes.</li>
+      <li><strong>Scan</strong> (toolbar, when plugged in) rescans for changes or adds more levels.</li>
+      <li>When a catalogued drive is plugged back in, Ase offers to <strong>Rescan for Changes</strong>. You can make this automatic in Settings.</li>
+      <li><strong>Remove from Catalogue</strong> forgets the drive. Nothing on the drive itself is ever touched.</li>
+    </ul>
+
+    <h2 id="browse">Browse a drive</h2>
+    <p>The <strong>Browse</strong> tab shows a drive's folders as they were at its last scan, even when it's unplugged. Double-click folders to open them; click the path at the top to go back up.</p>
+    <img class="shot" src="images/browse.png" alt="Browsing a drive's folders while it's unplugged">
+
+    <h2 id="card-check">Card Check: is this already backed up?</h2>
+    <p>Found a card and not sure it was copied? Plug it in, open <strong>Card Check</strong>, choose the card (or any folder) and click <strong>Check</strong>. Ase looks for every file in the catalogue and tells you, file by file, how sure it is that there's a copy on another drive:</p>
+    <table>
+      <tr><th>Result</th><th>Meaning</th></tr>
+      <tr><td><strong>Verified</strong></td><td>Every byte matches a file on a drive that has full hashes. Safe to delete.</td></tr>
+      <tr><td><strong>Very likely</strong></td><td>The fingerprint matches (size plus the start, middle and end of the file). Copies almost never match this way by accident.</td></tr>
+      <tr><td><strong>Likely</strong></td><td>Same name and size, but that drive has no fingerprints yet, so the contents weren't compared.</td></tr>
+      <tr><td><strong>Possible match</strong></td><td>A file of exactly the same size with a different name. Could be a renamed copy.</td></tr>
+      <tr><td><strong>Not found</strong></td><td>Nothing in the catalogue matches. Copy it before you wipe the card.</td></tr>
+    </table>
+    <img class="shot" src="images/card-check.png" alt="Card Check results: four files verified on other drives, one not found">
+    <p class="caption">C0003.MP4 was renamed when it was copied, but its contents match, so it's still Verified.</p>
+    <div class="warn"><strong>Ase never deletes anything.</strong> For the strongest answers, fingerprint (or fully hash) your backup drives first. Cameras reuse file names like C0001.MP4, so a name match alone isn't proof; that's why Ase compares contents wherever it can.</div>
+    <p><strong>Export CSV…</strong> saves the list, for example to keep with the project.</p>
+
+    <h2 id="formats">Supported formats</h2>
+    <table>
+      <tr><th>Kind</th><th>Thumbnails and details</th></tr>
+      <tr><td>Photos</td><td>JPEG, HEIC, PNG, TIFF, PSD, WebP and camera RAW (CR3, CR2, ARW, NEF, RAF, DNG and more), through macOS</td></tr>
+      <tr><td>Video</td><td>H.264, HEVC, ProRes, MXF, AVCHD, through macOS. <strong>Blackmagic RAW (.braw)</strong> built in.</td></tr>
+      <tr><td>Other video</td><td>MKV, WebM, AVI, WMV and others, when <a href="#ffmpeg">ffmpeg</a> is installed</td></tr>
+      <tr><td>RED (.r3d)</td><td>Listed, searchable, fingerprinted and checked. Thumbnails are planned.</td></tr>
+      <tr><td>Documents</td><td>PDF, Illustrator, Keynote, Pages and anything else macOS can preview</td></tr>
+      <tr><td>Everything else</td><td>Listed, searchable, fingerprinted and checked; no thumbnail</td></tr>
+    </table>
+    <h3 id="ffmpeg">ffmpeg (optional)</h3>
+    <p>ffmpeg is only needed for formats macOS can't open itself (MKV, WebM, AVI…). If you have <a href="https://brew.sh">Homebrew</a>, run <code>brew install ffmpeg</code> in Terminal. Ase finds it automatically; <strong>Settings ▸ Formats</strong> shows whether it's been found.</p>
+
+    <h2 id="settings">Settings</h2>
+    <ul>
+      <li><strong>Rescan catalogued drives when they're plugged in:</strong> keeps file lists up to date without asking.</li>
+      <li><strong>Thumbnail size:</strong> bigger looks nicer, smaller takes less space. Medium uses about 20 KB per file (around 2 GB per 100,000 media files).</li>
+      <li><strong>Skip folders named:</strong> folders never worth listing, such as caches. Hidden files are always skipped.</li>
+      <li><strong>Formats:</strong> whether BRAW support and ffmpeg are ready.</li>
+    </ul>
+
+    <h2 id="updates">Updates</h2>
+    <p>Ase checks for updates once a day and shows what's new before installing. You can check any time with <strong>Ase ▸ Check for Updates…</strong>. The full list of changes is on the <a href="changelog.html">What's new</a> page.</p>
+
+    <h2 id="backup">Backing up the catalogue</h2>
+    <p>The catalogue lives in your user Library: <code>~/Library/Application Support/Ase</code> (<strong>Help ▸ Show Catalogue in Finder</strong>). It's a database file plus a Thumbnails folder. Include it in your Mac's backups (Time Machine does this already). To move Ase to another Mac, quit Ase and copy that whole folder across.</p>
+
+    <h2 id="faq">Questions</h2>
+    <h3>A drive shows up twice, or not at all</h3>
+    <p>Ase recognises drives by their volume ID, which stays the same when a drive is renamed. Reformatting a drive gives it a new ID, so it appears as a new drive: remove the old entry. Your Mac's own internal drive isn't offered for cataloguing, but you can still Card Check folders on it.</p>
+    <h3>Can it catalogue network drives (NAS, server)?</h3>
+    <p>Yes. Mount the share in Finder and it appears in the sidebar like any drive. Scans are slower over the network.</p>
+    <h3>Some files have no thumbnail</h3>
+    <p>Either the format isn't supported (see <a href="#formats">formats</a>), the file is damaged, or thumbnails haven't been made for that drive yet. Check the drive's overview.</p>
+    <h3>Something went wrong</h3>
+    <p><strong>Help ▸ Open Activity Log</strong> shows what Ase has been doing, including files it couldn't read. Include it when you <a href="https://github.com/wulfecompany/ase/issues">report a problem</a>.</p>
+  </main>
+</div>
+</body>
+</html>

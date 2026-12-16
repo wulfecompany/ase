@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Ase</string>
+	<key>CFBundleExecutable</key>
+	<string>Ase</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.wulfecompany.ase</string>
+	<key>CFBundleName</key>
+	<string>Ase</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Wülfe Company</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Ase lists the files on drives and cards you choose so you can search them later, even when they're unplugged.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Ase lists the files on network drives you choose so you can search them later.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Ase checks folders you choose against your catalogue.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Ase checks folders you choose against your catalogue.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Ase checks folders you choose against your catalogue.</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/wulfecompany/ase/main/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>etcmM0EH1GrLJCwpqf66P9+Y7xPSVT4tJ6hmdmwGHUY=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+</dict>
+</plist>

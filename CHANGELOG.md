@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to Ase. Each version's notes are also shown in the update window.
+
+## 0.1.0 — 16 December 2026
+
+First version.
+
+- **Catalogue any drive.** Plug in a drive, pick it in the sidebar and Ase lists every file and folder on it, with sizes and dates. Search it later without plugging it back in.
+- **Search across every drive** by any part of a file or folder name. Filter by type, drive and size; sort by name, size, date or drive. Thumbnail grid or list.
+- **Thumbnails:** a small picture of each image and document, and a 2×2 grid of frames for each video.
+- **Formats:** JPEG, HEIC, PNG, TIFF, PSD, camera RAW, H.264, HEVC, ProRes, MXF and PDF through macOS; Blackmagic RAW (.braw) built in; MKV, WebM, AVI and others through ffmpeg if it's installed. R3D files are listed and searchable (thumbnails later).
+- **Media details:** resolution, length, frame rate, codec, camera model and shooting date.
+- **Fingerprints and full hashes** (xxHash) to prove copies are identical.
+- **Card Check:** checks a card or folder against the catalogue and shows, file by file, whether it's already on another drive: Verified, Very likely, Likely, Possible match or Not found. Export the list as CSV.
+- **Scan in stages:** start with a quick file list, then come back for thumbnails and hashes. Ase only does what's missing, and only rescans files that changed.
+- **Drive details:** a label, where it's kept and notes. Ase shows which drives are plugged in and offers to rescan a drive when it's reconnected.
+- **Browse** a drive's folders as they were at the last scan.
+- **Auto-updates** through Sparkle, plus a help site and this changelog.
