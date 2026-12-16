@@ -2,6 +2,15 @@
 
 All notable changes to Ase. Each version's notes are also shown in the update window.
 
+## 0.1.1 — 16 December 2026
+
+- **New Overview screen** (top of the sidebar, ⌘1): big totals for everything catalogued, plus space by type, drive, year and camera, hours of footage, and how much of your data is backed up on two drives versus only one.
+- **New app icon.**
+- **Flags files that couldn't get a thumbnail.** Images and video that Ase couldn't make a thumbnail for get an orange warning, with the reason (unsupported format such as RED RAW, needs ffmpeg, or damaged/still copying). Each drive's overview shows how many, with **Show Them**; the new thumbnail menu above search results finds them across every drive.
+- **Add Missing Thumbnails:** one click on a plugged-in drive's overview makes thumbnails only for files without one, without re-listing the drive. The Scan window can also skip updating the file list, and can retry files that failed before (for example after installing ffmpeg).
+- **Faster broad searches:** searches matching more than 10,000 files show “10,000+” instead of counting every match. Tested on a million-file catalogue: well under a second for any search.
+- Documents with no preview (project files and the like) are no longer counted as failed thumbnails.
+
 ## 0.1.0 — 16 December 2026
 
 First version.

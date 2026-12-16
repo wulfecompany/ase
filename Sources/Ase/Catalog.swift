@@ -54,6 +54,8 @@ enum FileKind: Int, CaseIterable, Identifiable {
     /// Camera and cinema formats macOS doesn't list as movies.
     static let extraVideo: Set<String> = ["braw", "r3d", "crm", "mxf", "mts", "m2ts", "mkv", "webm", "insv",
                                           "lrv", "avi", "wmv", "flv", "mpg", "mpeg", "vob", "ts", "3gp", "dv"]
+    /// Video formats macOS plays by itself (no ffmpeg needed).
+    static let appleVideo: Set<String> = ["mov", "mp4", "m4v", "mxf", "mts", "m2ts", "3gp", "braw", "lrv", "insv"]
     static let extraImage: Set<String> = ["cr3", "cr2", "arw", "nef", "raf", "orf", "rw2", "dng", "heic",
                                           "psd", "psb", "exr", "dpx", "tga", "webp", "avif", "jxl"]
     static let documentTypes: Set<String> = ["pdf", "ai", "eps", "indd", "idml", "doc", "docx", "pages", "key",
@@ -115,6 +117,9 @@ struct FileRecord: Identifiable, Hashable {
     let camera: String?
     let taken: Date?
     let hasThumbnail: Bool
+    /// Ase tried and couldn't make a thumbnail; `thumbnailError` says why.
+    let thumbnailFailed: Bool
+    let thumbnailError: String?
     let fingerprint: String?
     let fullHash: String?
 
@@ -144,6 +149,8 @@ struct FileRecord: Identifiable, Hashable {
         camera = row.optString("camera")
         taken = row.optDate("taken")
         hasThumbnail = row.int("thumb") == 1
+        thumbnailFailed = row.int("thumb") == 2
+        thumbnailError = row.optString("thumb_error")
         fingerprint = row.optString("fingerprint")
         fullHash = row.optString("full_hash")
     }
@@ -159,6 +166,7 @@ struct DriveCoverage {
     var thumbnailable: Int64 = 0  // images + video + documents
     var thumbnailsTried: Int64 = 0
     var thumbnailsMade: Int64 = 0
+    var thumbnailsFailed: Int64 = 0
     var fingerprinted: Int64 = 0
     var fullHashed: Int64 = 0
 }
@@ -176,8 +184,21 @@ enum SortOrder: String, CaseIterable, Identifiable {
     }
 }
 
+enum ThumbnailFilter: String, CaseIterable, Identifiable {
+    case any, failed, missing
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .any: return "Any thumbnail"
+        case .failed: return "Couldn't make thumbnail"
+        case .missing: return "No thumbnail yet"
+        }
+    }
+}
+
 struct SearchFilter: Equatable {
     var text = ""
+    var thumbnail: ThumbnailFilter = .any
     var kind: FileKind?
     var driveID: Int64?
     var minSize: Int64 = 0
@@ -226,7 +247,7 @@ final class Catalog {
             width INTEGER, height INTEGER, duration REAL, fps REAL,
             codec TEXT, camera TEXT, taken REAL,
             info_done INTEGER NOT NULL DEFAULT 0,
-            thumb INTEGER NOT NULL DEFAULT 0,
+            thumb INTEGER NOT NULL DEFAULT 0, -- 0 not tried, 1 made, 2 failed (image/video), 3 no preview (document)
             fingerprint TEXT,
             full_hash TEXT,
             hashed_at REAL,
@@ -250,6 +271,13 @@ final class Catalog {
             INSERT INTO files_fts(rowid, name, path) VALUES (new.id, new.name, new.path);
         END;
         """)
+        // 0.1.1: why a thumbnail couldn't be made.
+        if !db.query("PRAGMA table_info(files)").contains(where: { $0.string("name") == "thumb_error" }) {
+            db.script("ALTER TABLE files ADD COLUMN thumb_error TEXT")
+        }
+        db.script("CREATE INDEX IF NOT EXISTS files_thumb_failed ON files(drive_id) WHERE thumb = 2")
+        // Documents without a preview were counted as failures before 0.1.1.
+        db.script("UPDATE files SET thumb = 3, thumb_error = NULL WHERE thumb = 2 AND kind = 4")
     }
 
     // MARK: Drives
@@ -314,7 +342,7 @@ final class Catalog {
                    SUM(CASE WHEN is_dir = 0 THEN size ELSE 0 END) AS bytes,
                    SUM(kind IN (1,2,3)) AS media, SUM(kind IN (1,2,3) AND info_done = 1) AS info,
                    SUM(kind IN (1,2,4)) AS thumbable, SUM(kind IN (1,2,4) AND thumb > 0) AS tried,
-                   SUM(thumb = 1) AS made,
+                   SUM(thumb = 1) AS made, SUM(thumb = 2) AS failed,
                    SUM(is_dir = 0 AND fingerprint IS NOT NULL) AS fp,
                    SUM(is_dir = 0 AND full_hash IS NOT NULL) AS full
             FROM files WHERE drive_id = ?
@@ -322,7 +350,8 @@ final class Catalog {
         return DriveCoverage(files: row.int("files"), folders: row.int("folders"), bytes: row.int("bytes"),
                              media: row.int("media"), mediaInfoDone: row.int("info"),
                              thumbnailable: row.int("thumbable"), thumbnailsTried: row.int("tried"),
-                             thumbnailsMade: row.int("made"), fingerprinted: row.int("fp"),
+                             thumbnailsMade: row.int("made"), thumbnailsFailed: row.int("failed"),
+                             fingerprinted: row.int("fp"),
                              fullHashed: row.int("full"))
     }
 
@@ -376,6 +405,11 @@ final class Catalog {
             conditions.append("files.drive_id = ?")
             args.append(drive)
         }
+        switch filter.thumbnail {
+        case .any: break
+        case .failed: conditions.append("files.thumb = 2")
+        case .missing: conditions.append("files.thumb = 0 AND files.kind IN (1,2,4) AND files.is_dir = 0")
+        }
         if filter.minSize > 0 {
             conditions.append("files.size >= ?")
             args.append(filter.minSize)
@@ -388,7 +422,9 @@ final class Catalog {
         case .modified: order = "files.modified DESC"
         case .drive: order = "files.drive_id, files.path COLLATE NOCASE"
         }
-        let total = Int(db.query("SELECT COUNT(*) AS n FROM \(from) \(whereClause)", arguments: args).first?.int("n") ?? 0)
+        // Counting stops at 10,000: past that the exact number doesn't help and costs time.
+        let total = Int(db.query("SELECT COUNT(*) AS n FROM (SELECT 1 FROM \(from) \(whereClause) LIMIT \(Self.countCap + 1))",
+                                 arguments: args).first?.int("n") ?? 0)
         // Files whose own name matches come before ones that only match on their folder path.
         var rank = ""
         var rankArgs: [Any?] = []
@@ -401,6 +437,8 @@ final class Catalog {
                             arguments: args + rankArgs)
         return (rows.map(FileRecord.init), total)
     }
+
+    static let countCap = 10_000
 
     static func escapeLike(_ s: String) -> String {
         s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "%", with: "\\%")

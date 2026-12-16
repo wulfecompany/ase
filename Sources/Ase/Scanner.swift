@@ -2,15 +2,19 @@ import Foundation
 
 /// What a scan should do beyond listing files. Listing (the quick scan) always runs.
 struct ScanOptions: Equatable {
+    /// Update the file list first (finds new, changed and deleted files). Off = only fill in what's missing.
+    var updateList = true
     var mediaInfo = true
     var thumbnails = false
     var fingerprints = false
     var fullHashes = false
+    /// Try thumbnails again for files that failed before (e.g. after installing ffmpeg).
+    var retryFailedThumbnails = false
     /// Only this folder (path relative to the drive's top level); nil = the whole drive.
     var folder: String?
 
     var summary: String {
-        var parts = ["file list"]
+        var parts = updateList ? ["file list"] : []
         if mediaInfo { parts.append("media details") }
         if thumbnails { parts.append("thumbnails") }
         if fullHashes { parts.append("full hashes") } else if fingerprints { parts.append("fingerprints") }
@@ -94,7 +98,12 @@ final class Scanner {
 
     func run() async throws {
         Log.write("Scan started: \(volume.name) (\(options.summary)\(options.folder.map { ", folder \($0)" } ?? ""))")
-        try listFiles()
+        if options.updateList { try listFiles() }
+        if options.thumbnails && options.retryFailedThumbnails {
+            let (scope, scopeArgs) = scopeCondition()
+            catalog.db.execute("UPDATE files SET thumb = 0, thumb_error = NULL WHERE drive_id = ? AND thumb = 2" + scope,
+                               arguments: [driveID] + scopeArgs)
+        }
         if options.mediaInfo || options.thumbnails { try await readMedia() }
         if options.fingerprints || options.fullHashes { try hashFiles() }
         Log.write("Scan finished: \(volume.name)")
@@ -274,12 +283,12 @@ final class Scanner {
             UPDATE files SET width = ?, height = ?, duration = ?, fps = ?, codec = ?, camera = ?, taken = ?,
                 info_done = 1 WHERE id = ?
             """)
-        let saveThumb = catalog.db.statement("UPDATE files SET thumb = ? WHERE id = ?")
+        let saveThumb = catalog.db.statement("UPDATE files SET thumb = ?, thumb_error = ? WHERE id = ?")
 
         // A few files at a time: enough to keep the drive busy without thrashing a spinning disk.
         let width = volume.isNetwork ? 2 : 3
         var index = 0
-        try await withThrowingTaskGroup(of: (Int64, MediaInfo?, Bool, Bool, Int64?).self) { group in
+        try await withThrowingTaskGroup(of: (Int64, MediaInfo?, Bool, Int64?, String?).self) { group in
             func addNext() {
                 guard index < rows.count else { return }
                 let row = rows[index]
@@ -291,28 +300,41 @@ final class Scanner {
                 let wantThumb = options.thumbnails && [.image, .video, .document].contains(kind) && row.int("thumb") == 0
                 let driveID = self.driveID
                 group.addTask {
+                    // Gone since the last file list: leave it for the next full scan to tidy up.
+                    guard FileManager.default.fileExists(atPath: url.path) else { return (id, nil, false, nil, nil) }
                     let info = wantInfo ? await Media.info(for: url, kind: kind) : nil
                     var thumbResult: Int64?
+                    var reason: String?
                     if wantThumb {
-                        if let jpeg = await Media.thumbnail(for: url, kind: kind) {
+                        let (jpeg, why) = await Media.thumbnailOrReason(for: url, kind: kind)
+                        if let jpeg {
                             let dest = AppPaths.thumbnail(drive: driveID, file: id)
                             try? FileManager.default.createDirectory(at: dest.deletingLastPathComponent(),
                                                                      withIntermediateDirectories: true)
-                            thumbResult = (try? jpeg.write(to: dest)) != nil ? 1 : 2
+                            if (try? jpeg.write(to: dest)) != nil {
+                                thumbResult = 1
+                            } else {
+                                thumbResult = 2
+                                reason = "Couldn't save the thumbnail (is the Mac's disk full?)."
+                            }
+                        } else if kind == .document {
+                            // Plenty of documents (project files, spreadsheets) have no preview: not a problem.
+                            thumbResult = 3
                         } else {
                             thumbResult = 2
+                            reason = why
                         }
                     }
-                    return (id, info, wantInfo, wantThumb, thumbResult)
+                    return (id, info, wantInfo, thumbResult, reason)
                 }
             }
             for _ in 0..<width { addNext() }
-            while let (id, info, wantInfo, _, thumbResult) = try await group.next() {
+            while let (id, info, wantInfo, thumbResult, reason) = try await group.next() {
                 if wantInfo {
                     let i = info ?? MediaInfo()
                     saveInfo?.run(i.width, i.height, i.duration, i.fps, i.codec, i.camera, i.taken, id)
                 }
-                if let thumbResult { saveThumb?.run(thumbResult, id) }
+                if let thumbResult { saveThumb?.run(thumbResult, reason, id) }
                 status.done += 1
                 publish()
                 try checkStillRunning()

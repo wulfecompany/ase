@@ -26,7 +26,7 @@ struct SearchView: View {
             }
         }
         .navigationTitle("Search")
-        .navigationSubtitle(model.filter.text.isEmpty && model.results.isEmpty ? "" : "\(model.resultTotal.formatted()) matches")
+        .navigationSubtitle(model.results.isEmpty ? "" : "\(model.resultTotalText) matches")
         .searchable(text: $model.filter.text, placement: .toolbar, prompt: "Find files and folders")
         .toolbar {
             ToolbarItem {
@@ -62,7 +62,7 @@ struct SearchView: View {
                 ResultsTable()
             }
             if model.resultTotal > model.results.count {
-                Text("Showing \(model.results.count.formatted()) of \(model.resultTotal.formatted()) matches. Type more to narrow it down.")
+                Text("Showing \(model.results.count.formatted()) of \(model.resultTotalText) matches. Type more to narrow it down.")
                     .font(.caption).foregroundStyle(.secondary).padding(6)
             }
         }
@@ -99,6 +99,12 @@ struct FilterBar: View {
                 ForEach(Self.sizes, id: \.1) { Text($0.0).tag($0.1) }
             }
             .fixedSize()
+
+            Picker("Thumbnails", selection: $model.filter.thumbnail) {
+                ForEach(ThumbnailFilter.allCases) { Text($0.title).tag($0) }
+            }
+            .fixedSize()
+            .help("Find files Ase couldn't make a thumbnail for, or hasn't tried yet")
 
             Picker("Sort by", selection: $model.filter.sort) {
                 ForEach(SortOrder.allCases) { Text($0.title).tag($0) }
@@ -141,6 +147,13 @@ struct ResultCard: View {
             Thumbnail(file: file)
                 .frame(height: 120)
                 .frame(maxWidth: .infinity)
+                .overlay(alignment: .topTrailing) {
+                    if file.thumbnailFailed {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.caption).foregroundStyle(.orange).padding(5)
+                            .help(file.thumbnailError ?? "Couldn't make a thumbnail")
+                    }
+                }
             Text(file.name).font(.callout).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
             HStack(spacing: 4) {
                 Image(systemName: "externaldrive").font(.caption2)
@@ -257,6 +270,9 @@ struct FileDetail: View {
                     if let taken = file.taken { row("Shot", Format.date(taken)) }
                     row("Modified", Format.date(file.modified))
                     row("Created", Format.date(file.created))
+                    if file.thumbnailFailed {
+                        row("Thumbnail", file.thumbnailError ?? "Couldn't make one")
+                    }
                     if let hash = file.fullHash {
                         row("Full hash", String(hash.prefix(16)) + "…")
                     } else if let fp = file.fingerprint {

@@ -102,6 +102,17 @@ struct DriveView: View {
                                     done: coverage.mediaInfoDone, of: coverage.media)
                         CoverageRow(title: "Thumbnails", detail: "images, video grids, documents",
                                     done: coverage.thumbnailsTried, of: coverage.thumbnailable)
+                        if coverage.thumbnailsFailed > 0 {
+                            HStack(spacing: 8) {
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                                Text(coverage.thumbnailsFailed == 1 ? "1 file couldn't get a thumbnail."
+                                     : "\(coverage.thumbnailsFailed.formatted()) files couldn't get a thumbnail.")
+                                Button("Show Them") { model.showFailedThumbnails(driveID: drive.id) }
+                                    .buttonStyle(.link)
+                            }
+                            .font(.callout)
+                            .padding(.leading, 200)
+                        }
                         CoverageRow(title: "Fingerprints", detail: "quick check for copies",
                                     done: coverage.fingerprinted, of: coverage.files)
                         CoverageRow(title: "Full hashes", detail: "byte-for-byte proof",
@@ -118,6 +129,12 @@ struct DriveView: View {
                 }
 
                 HStack {
+                    if let volume, coverage.thumbnailsTried < coverage.thumbnailable || coverage.thumbnailsFailed > 0 {
+                        Button("Add Missing Thumbnails") {
+                            model.enqueueScan(volume, options: ScanOptions(updateList: false, mediaInfo: true, thumbnails: true))
+                        }
+                        .help("Makes thumbnails only for files that don't have one. Existing thumbnails are kept.")
+                    }
                     Button("Search This Drive") {
                         model.filter.driveID = drive.id
                         model.selection = .search
@@ -170,16 +187,28 @@ struct DriveDetailsForm: View {
     @State private var label = ""
     @State private var location = ""
     @State private var notes = ""
+    /// Nothing is focused when the page opens, so stray typing can't rename the drive.
+    @FocusState private var focused: Bool
 
     var body: some View {
         Form {
             TextField("Label", text: $label, prompt: Text(drive.name))
+                .focused($focused)
                 .help("The name written on the drive, if it's different from its volume name")
             TextField("Kept at", text: $location, prompt: Text("e.g. Office shelf B, top row"))
             TextField("Notes", text: $notes, prompt: Text("Clients, projects, anything useful"), axis: .vertical)
                 .lineLimit(3...6)
         }
+        .defaultFocus($focused, false)
         .onAppear {
+            focused = false
+            // macOS puts the cursor in the first text box of a new page; take it back out so stray
+            // typing can't rename the drive.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                if let window = NSApp.keyWindow, window.firstResponder is NSTextView {
+                    window.makeFirstResponder(nil)
+                }
+            }
             label = drive.label
             location = drive.location
             notes = drive.notes
@@ -319,21 +348,35 @@ struct ScanOptionsSheet: View {
     @AppStorage("lastScanThumbnails") private var thumbnails = false
     @AppStorage("lastScanHashing") private var hashing = 0 // 0 none, 1 fingerprints, 2 full
     @State private var mediaInfo = true
+    @State private var updateList = true
+    @State private var retryFailed = false
     @State private var onlyFolder = false
     @State private var folder: URL?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(title).font(.title3).fontWeight(.semibold)
-            Text("The file list is always updated. Pick anything extra. You can come back for the slow parts later: Ase only does what's missing.")
+            Text("Pick what to collect. You can come back for the slow parts later: Ase only does what's missing and keeps everything it already has.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 10) {
+                if !isNew {
+                    Toggle(isOn: $updateList) {
+                        option("Update the file list", "Finds new, changed and deleted files first. Turn off to only fill in thumbnails or hashes for files already listed.")
+                    }
+                }
                 Toggle(isOn: $mediaInfo) {
                     option("Media details", "Resolution, length, frame rate, codec and camera. Quick.")
                 }
                 Toggle(isOn: $thumbnails) {
-                    option("Thumbnails", "A small picture of each image and document, and a 2×2 grid of frames for each video, BRAW included.")
+                    option("Thumbnails", "Only for files that don't have one yet: existing thumbnails are kept. A picture of each image and document, and a 2×2 grid of frames for each video.")
+                }
+                if thumbnails, let coverage, coverage.thumbnailsFailed > 0 {
+                    Toggle(isOn: $retryFailed) {
+                        option("Try again for the \(coverage.thumbnailsFailed.formatted()) that failed before",
+                               "Worth it after installing ffmpeg or if files were still copying last time.")
+                    }
+                    .padding(.leading, 20)
                 }
                 Picker(selection: $hashing) {
                     Text("None").tag(0)
@@ -366,14 +409,15 @@ struct ScanOptionsSheet: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(isNew ? "Add and Scan" : "Start Scan") {
-                    var options = ScanOptions(mediaInfo: mediaInfo || thumbnails, thumbnails: thumbnails,
-                                              fingerprints: hashing >= 1, fullHashes: hashing == 2)
+                    var options = ScanOptions(updateList: isNew || updateList, mediaInfo: mediaInfo || thumbnails,
+                                              thumbnails: thumbnails, fingerprints: hashing >= 1, fullHashes: hashing == 2,
+                                              retryFailedThumbnails: retryFailed)
                     if onlyFolder, let folder { options.folder = relative(folder) }
                     start(options)
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(onlyFolder && folder == nil)
+                .disabled((onlyFolder && folder == nil) || (!isNew && !updateList && !mediaInfo && !thumbnails && hashing == 0))
             }
         }
         .padding(22)

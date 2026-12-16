@@ -167,6 +167,26 @@ enum Media {
         return CGFloat(stored > 0 ? stored : 360)
     }
 
+    /// Makes a JPEG thumbnail, or says why it couldn't.
+    static func thumbnailOrReason(for url: URL, kind: FileKind) async -> (Data?, String?) {
+        if let data = await thumbnail(for: url, kind: kind) { return (data, nil) }
+        let ext = url.pathExtension.lowercased()
+        let reason: String
+        switch ext {
+        case "r3d": reason = "RED RAW (.r3d) thumbnails aren't supported."
+        case "ari", "arx": reason = "ARRIRAW thumbnails aren't supported."
+        case "crm": reason = "Canon Cinema RAW Light thumbnails aren't supported."
+        case "braw" where !BRAW.isAvailable: reason = "The Blackmagic RAW library is missing from Ase."
+        default:
+            if kind == .video && ExternalTools.ffmpeg == nil && !FileKind.appleVideo.contains(ext) {
+                reason = "macOS can't play this format. Installing ffmpeg may fix it (see Settings ▸ Formats)."
+            } else {
+                reason = "Couldn't get a picture from this file. It may be damaged, empty or still copying."
+            }
+        }
+        return (nil, reason)
+    }
+
     /// Makes a JPEG thumbnail: a still for images/documents, a 2×2 grid of frames for video.
     static func thumbnail(for url: URL, kind: FileKind) async -> Data? {
         let image: CGImage?

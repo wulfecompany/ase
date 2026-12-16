@@ -3,6 +3,7 @@ import Combine
 import Foundation
 
 enum SidebarItem: Hashable {
+    case overview
     case search
     case cardCheck
     case drive(Int64)
@@ -21,6 +22,9 @@ final class AppModel: ObservableObject {
     @Published var filter = SearchFilter()
     @Published var results: [FileRecord] = []
     @Published var resultTotal = 0
+    var resultTotalText: String {
+        resultTotal > Catalog.countCap ? "\(Catalog.countCap.formatted())+" : resultTotal.formatted()
+    }
     @Published var selectedFileID: FileRecord.ID?
     @Published var showGrid = true
 
@@ -61,8 +65,12 @@ final class AppModel: ObservableObject {
 
     // MARK: Drives
 
+    /// Bumped whenever the catalogue changes, so the Overview recalculates.
+    @Published var catalogueVersion = 0
+
     func reload() {
         drives = catalog.drives()
+        catalogueVersion += 1
     }
 
     func drive(_ id: Int64) -> Drive? { drives.first { $0.id == id } }
@@ -114,6 +122,13 @@ final class AppModel: ObservableObject {
         reload()
         selection = .drive(id)
         enqueueScan(volume, options: options)
+    }
+
+    /// Search for the files on a drive that Ase couldn't make a thumbnail for.
+    func showFailedThumbnails(driveID: Int64) {
+        filter = SearchFilter(thumbnail: .failed, driveID: driveID, sort: .drive)
+        showGrid = false
+        selection = .search
     }
 
     func saveDetails(_ drive: Drive) {
@@ -231,6 +246,8 @@ final class AppModel: ObservableObject {
             selection = drives.first.map { .drive($0.id) }
         case "card":
             selection = .cardCheck
+        case "overview":
+            selection = .overview
         default:
             filter.text = env["ASE_DEMO_SEARCH"] ?? ""
             showGrid = env["ASE_DEMO_LIST"] == nil

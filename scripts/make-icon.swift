@@ -1,4 +1,4 @@
-// Draws the Ase app icon (an all-seeing eye on a drive-dark tile) and writes Resources/AppIcon.icns.
+// Draws the Ase app icon ("Lens": a glowing ring and core on an indigo tile) and writes Resources/AppIcon.icns.
 //   swift scripts/make-icon.swift              (from the repo root)
 //   swift scripts/make-icon.swift preview.png  (just the 1024px PNG)
 import AppKit
@@ -15,59 +15,36 @@ let image = NSImage(size: NSSize(width: canvas, height: canvas), flipped: false)
 
     // Tile on Apple's macOS icon grid: 824pt square, ~185pt corners, soft shadow.
     let body = CGRect(x: 100, y: 100, width: 824, height: 824)
-    let bodyPath = NSBezierPath(roundedRect: body, xRadius: 185, yRadius: 185)
+    let tile = NSBezierPath(roundedRect: body, xRadius: 185, yRadius: 185)
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -14), blur: 30, color: NSColor.black.withAlphaComponent(0.3).cgColor)
-    color(0x101826).setFill()
-    bodyPath.fill()
+    ctx.setShadow(offset: CGSize(width: 0, height: -14), blur: 30, color: NSColor.black.withAlphaComponent(0.28).cgColor)
+    color(0x111827).setFill()
+    tile.fill()
     ctx.restoreGState()
-    NSGradient(starting: color(0x0B1220), ending: color(0x1E2B45))!.draw(in: bodyPath, angle: 90)
+    NSGradient(colors: [color(0x111827), color(0x312E81), color(0x4C1D95)])!.draw(in: tile, angle: 115)
 
-    // Faint concentric "scan" rings behind the eye.
     ctx.saveGState()
-    bodyPath.addClip()
-    for (i, r) in [430.0, 350.0, 270.0].enumerated() {
-        let ring = NSBezierPath(ovalIn: CGRect(x: 512 - r, y: 512 - r, width: r * 2, height: r * 2))
-        ring.lineWidth = 6
-        color(0x5EEAD4, 0.06 + Double(i) * 0.03).setStroke()
-        ring.stroke()
-    }
-    ctx.restoreGState()
+    tile.addClip()
+    // Soft sheen across the top half.
+    NSGradient(starting: NSColor.white.withAlphaComponent(0), ending: NSColor.white.withAlphaComponent(0.16))!
+        .draw(in: CGRect(x: 100, y: 520, width: 824, height: 404), angle: 90)
 
-    // The eye: an almond made of two arcs.
-    let eye = NSBezierPath()
-    eye.move(to: NSPoint(x: 196, y: 512))
-    eye.curve(to: NSPoint(x: 828, y: 512), controlPoint1: NSPoint(x: 360, y: 760), controlPoint2: NSPoint(x: 664, y: 760))
-    eye.curve(to: NSPoint(x: 196, y: 512), controlPoint1: NSPoint(x: 664, y: 264), controlPoint2: NSPoint(x: 360, y: 264))
-    eye.close()
+    // The lens: a glowing gradient ring around a bright core.
+    let ring = NSBezierPath(ovalIn: CGRect(x: 262, y: 262, width: 500, height: 500))
+    ring.appendOval(in: CGRect(x: 352, y: 352, width: 320, height: 320))
+    ring.windingRule = .evenOdd
     ctx.saveGState()
-    ctx.setShadow(offset: .zero, blur: 60, color: color(0x5EEAD4, 0.45).cgColor)
-    color(0xF8FAFC).setFill()
-    eye.fill()
+    ctx.setShadow(offset: .zero, blur: 70, color: color(0x22D3EE, 0.55).cgColor)
+    color(0x22D3EE).setFill()
+    ring.fill()
     ctx.restoreGState()
-    NSGradient(starting: color(0xFFFFFF), ending: color(0xD9E2EC))!.draw(in: eye, angle: -90)
-
-    // Iris, pupil and highlight, clipped to the eye.
-    ctx.saveGState()
-    eye.addClip()
-    let iris = NSBezierPath(ovalIn: CGRect(x: 512 - 150, y: 512 - 150, width: 300, height: 300))
-    NSGradient(colors: [color(0x5EEAD4), color(0x0EA5E9), color(0x1D4ED8)])!.draw(in: iris, relativeCenterPosition: NSPoint(x: 0, y: 0))
-    let irisRing = NSBezierPath(ovalIn: CGRect(x: 512 - 150, y: 512 - 150, width: 300, height: 300))
-    irisRing.lineWidth = 14
-    color(0x0B1220, 0.55).setStroke()
-    irisRing.stroke()
-    color(0x0B1220).setFill()
-    NSBezierPath(ovalIn: CGRect(x: 512 - 68, y: 512 - 68, width: 136, height: 136)).fill()
-    color(0xFFFFFF, 0.92).setFill()
-    NSBezierPath(ovalIn: CGRect(x: 548, y: 560, width: 56, height: 56)).fill()
+    NSGradient(colors: [color(0x67E8F9), color(0x818CF8), color(0xE879F9)])!.draw(in: ring, angle: 135)
+    color(0xFFFFFF).setFill()
+    NSBezierPath(ovalIn: CGRect(x: 452, y: 452, width: 120, height: 120)).fill()
     ctx.restoreGState()
-
-    // Eye outline.
-    eye.lineWidth = 10
-    color(0x0B1220, 0.35).setStroke()
-    eye.stroke()
     return true
 }
+
 func png(_ image: NSImage, size: Int) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8,
                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false,

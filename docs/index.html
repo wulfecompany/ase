@@ -29,6 +29,7 @@
     <a href="#install">Install</a>
     <a href="#add">Add a drive</a>
     <a href="#scans">Scan levels</a>
+    <a href="#overview">Overview</a>
     <a href="#search">Search</a>
     <a href="#drives">Drives</a>
     <a href="#browse">Browse a drive</a>
@@ -77,11 +78,27 @@
       <tr><td>Full hashes</td><td>An ID of every byte. Proves two copies are identical.</td><td>Slow: about 2 hours per TB on a spinning drive</td></tr>
     </table>
     <p>To do just one folder (say, the project you're working on), tick <strong>Only one folder</strong> in the scan window.</p>
+    <h3 id="missing-thumbnails">Adding thumbnails later</h3>
+    <p>Thumbnails are only ever made for files that don't have one; existing thumbnails are kept. With the drive plugged in, click <strong>Add Missing Thumbnails</strong> on its overview to do just that, without re-listing the drive. In the <strong>Scan</strong> window you can also turn off <strong>Update the file list</strong> to skip straight to thumbnails or hashes.</p>
+    <h3 id="failed-thumbnails">Files that couldn't get a thumbnail</h3>
+    <p>When Ase can't make a thumbnail for an image or video, it flags the file with an orange warning and says why: the format isn't supported (RED RAW, for example), macOS can't play it and ffmpeg isn't installed, or the file is damaged or was still copying. A drive's overview shows how many there are; click <strong>Show Them</strong> to list them. To find them across every drive, choose <strong>Couldn't make thumbnail</strong> in the thumbnail menu above the search results.</p>
+    <p>After fixing the cause (for example installing ffmpeg), scan the drive again with <strong>Try again for the ones that failed before</strong> ticked. Documents with no preview, such as project files, aren't flagged: that's normal.</p>
+
+    <h2 id="overview">Overview</h2>
+    <p>The <strong>Overview</strong> (top of the sidebar, or <kbd>⌘1</kbd>) sums up everything Ase knows about, across every drive, plugged in or not:</p>
+    <ul>
+      <li>How much is catalogued, how many files and drives, and how many hours of footage.</li>
+      <li>Space by type (video, images, audio, documents), by drive, by year, and by camera.</li>
+      <li><strong>Backed up on two drives:</strong> how much of your data has a copy on another drive, and how much exists on one drive only. This counts files with fingerprints, so add fingerprints to your drives for the full picture.</li>
+    </ul>
+    <p>Click a drive to open it. If any files couldn't get a thumbnail, there's a link to list them.</p>
+    <img src="images/overview.png" alt="The Overview screen">
 
     <h2 id="search">Search</h2>
     <p>Type part of a file or folder name in the search box at the top right. Every word you type has to appear somewhere in the file's name or its folder path, so <code>kestrel interview</code> finds <em>KB_interview_cam_A.mov</em> in the <em>Kestrel Brewing</em> folder. Files whose own name matches come first.</p>
+    <p>Search is instant: it looks through every drive at once, and a catalogue of a million files answers in well under a second. Above 10,000 matches Ase shows “10,000+”; type another word to narrow it down.</p>
     <ul>
-      <li>Narrow it down with the menus above the results: type (images, video, audio, documents, folders), drive, and size.</li>
+      <li>Narrow it down with the menus above the results: type (images, video, audio, documents, folders), drive, size, and thumbnail state.</li>
       <li>Switch between thumbnails and a list with the buttons in the toolbar.</li>
       <li>Click a result for its details on the right: which drive, where on it, where that drive is kept, size, length, camera, and any <strong>copies on other drives</strong>.</li>
       <li>If the drive is plugged in, double-click to open the file, or right-click ▸ <strong>Show in Finder</strong>.</li>

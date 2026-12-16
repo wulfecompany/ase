@@ -11,6 +11,7 @@ struct ContentView: View {
         } detail: {
             Group {
                 switch model.selection ?? .search {
+                case .overview: OverviewView()
                 case .search: SearchView()
                 case .cardCheck: CardCheckView()
                 case .drive(let id):
@@ -36,6 +37,7 @@ struct Sidebar: View {
     var body: some View {
         List(selection: $model.selection) {
             Section {
+                Label("Overview", systemImage: "chart.bar.xaxis").tag(SidebarItem.overview)
                 Label("Search", systemImage: "magnifyingglass").tag(SidebarItem.search)
                 Label("Card Check", systemImage: "sdcard").tag(SidebarItem.cardCheck)
             }
@@ -181,7 +183,8 @@ struct Thumbnail: View {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
             } else {
                 RoundedRectangle(cornerRadius: cornerRadius).fill(.quaternary)
-                    .overlay(Image(systemName: file.kind.symbol).font(.title).foregroundStyle(.secondary))
+                    .overlay(Image(systemName: file.thumbnailFailed ? "eye.slash" : file.kind.symbol)
+                        .font(.title).foregroundStyle(.secondary))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))

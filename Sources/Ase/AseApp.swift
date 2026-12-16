@@ -26,6 +26,7 @@ struct AseApp: App {
 
     init() {
         SelfTest.runIfRequested()
+        Bench.runIfRequested()
     }
 
     var body: some Scene {
@@ -43,6 +44,8 @@ struct AseApp: App {
             }
             CommandGroup(replacing: .newItem) {}
             CommandMenu("Catalogue") {
+                Button("Overview") { model.selection = .overview }
+                    .keyboardShortcut("1", modifiers: [.command])
                 Button("Search") { model.selection = .search }
                     .keyboardShortcut("f", modifiers: [.command, .shift])
                 Button("Card Check…") { model.selection = .cardCheck }

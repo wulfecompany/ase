@@ -65,6 +65,12 @@ enum Format {
         return String(format: "%d:%02d", s / 60, s % 60)
     }
 
+    /// "312 hours", "45 min".
+    static func hours(_ seconds: Double) -> String {
+        if seconds >= 3600 { return "\(Int((seconds / 3600).rounded()).formatted()) hours" }
+        return "\(Int((seconds / 60).rounded())) min"
+    }
+
     static func date(_ date: Date?) -> String {
         guard let date else { return "—" }
         return date.formatted(date: .abbreviated, time: .shortened)
